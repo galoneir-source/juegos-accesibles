@@ -15,23 +15,8 @@ const securityHeaders = [
   },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
-  {
-    // La app no carga scripts, fuentes ni imágenes de terceros; 'unsafe-inline'
-    // es necesario para los estilos e hidratación en línea de Next.
-    key: "Content-Security-Policy",
-    value: [
-      "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob:",
-      "font-src 'self' data:",
-      "media-src 'self' data: blob:",
-      "connect-src 'self'",
-      "base-uri 'self'",
-      "form-action 'self'",
-      "frame-ancestors 'none'",
-    ].join("; "),
-  },
+  // La Content-Security-Policy no va aquí: lleva un nonce distinto en cada
+  // petición y la pone proxy.ts (ver lib/csp.ts).
 ];
 
 const nextConfig: NextConfig = {

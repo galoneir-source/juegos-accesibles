@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+import { connection } from 'next/server'
 import './globals.css'
 import SkipLink from '@/components/accessibility/SkipLink'
 import Announcer from '@/components/accessibility/Announcer'
@@ -14,7 +15,13 @@ export const viewport: Viewport = {
   themeColor: '#0a0a0a',
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Todas las páginas se generan en cada petición: así Next.js puede poner en
+  // sus <script> el nonce de la CSP de esa petición (ver lib/csp.ts y
+  // proxy.ts). Una página prerenderizada no lo llevaría y sus scripts se
+  // bloquearían.
+  await connection()
+
   return (
     <html lang="es" className="h-full">
       <body className="min-h-full flex flex-col bg-[#0a0a0a] text-[#f0f0f0]">
