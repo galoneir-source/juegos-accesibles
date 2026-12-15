@@ -2,6 +2,7 @@ import NextAuth from 'next-auth'
 import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server'
 import { authConfig } from '@/lib/auth.config'
 import { GAMES } from '@/lib/games'
+import { appCsp, createNonce, STATIC_CSP } from '@/lib/csp'
 
 const { auth } = NextAuth(authConfig)
 
@@ -62,11 +63,48 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
     }
   }
 
-  if (PROTECTED.includes(pathname)) {
-    return authProxy(request, event)
+  // Content-Security-Policy (ver lib/csp.ts). Los juegos estáticos y los
+  // archivos de public/games no pasan por React: política sin nonce.
+  if (STATIC_GAMES.includes(pathname) || pathname.startsWith('/games/')) {
+    const response = NextResponse.next()
+    response.headers.set('Content-Security-Policy', STATIC_CSP)
+    return response
   }
 
-  return NextResponse.next()
+  // Next.js toma el nonce de la cabecera CSP de la petición y lo pone en sus
+  // <script>; la misma política va en la respuesta.
+  const csp = appCsp(createNonce())
+  const requestHeaders = new Headers(request.headers)
+  requestHeaders.set('Content-Security-Policy', csp)
+  const next = () =>
+    NextResponse.next({ request: { headers: requestHeaders } })
+
+  if (PROTECTED.includes(pathname)) {
+    const authResponse = await authProxy(request, event)
+    // Sin sesión, `auth` devuelve la redirección a /login: se devuelve tal
+    // cual. Con sesión devuelve un «seguir» que no lleva las cabeceras nuevas
+    // de la petición: se sustituye por uno que sí, conservando las cabeceras
+    // que haya puesto `auth` (p. ej. la cookie de sesión renovada).
+    if (authResponse.headers.get('x-middleware-next') !== '1') {
+      authResponse.headers.set('Content-Security-Policy', csp)
+      return authResponse
+    }
+    const response = next()
+    authResponse.headers.forEach((value, key) => {
+      if (!key.startsWith('x-middleware-') && key !== 'set-cookie') {
+        response.headers.set(key, value)
+      }
+    })
+    for (const cookie of authResponse.headers.getSetCookie()) {
+      response.headers.append('set-cookie', cookie)
+    }
+    response.headers.set('Content-Security-Policy', csp)
+    return response
+  }
+
+  const response = next()
+  response.headers.set('Content-Security-Policy', csp)
+  return response
 }
 
 export const config = {
