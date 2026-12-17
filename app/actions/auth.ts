@@ -12,35 +12,49 @@ const MAX_EMAIL = 254
 const MAX_PASSWORD = 72 // bcrypt ignora lo que pase de 72 bytes
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export async function registerUser(_state: unknown, formData: FormData) {
-  const name = (formData.get('name') as string)?.trim()
-  const email = (formData.get('email') as string)?.trim().toLowerCase()
+// Si hay un error, las acciones devuelven lo que se había escrito (nunca la
+// contraseña): React vacía el formulario al terminar la acción y así no hay
+// que volver a escribir el correo, ni con JavaScript ni sin él.
+type RegisterValues = { name: string; email: string; age: boolean }
+type RegisterResult = { error?: string; success?: boolean; values?: RegisterValues }
+
+export async function registerUser(_state: unknown, formData: FormData): Promise<RegisterResult> {
+  const rawName = formData.get('name')
+  const rawEmail = formData.get('email')
+  const values: RegisterValues = {
+    name: typeof rawName === 'string' ? rawName : '',
+    email: typeof rawEmail === 'string' ? rawEmail : '',
+    age: formData.get('age') === 'on',
+  }
+  const fail = (error: string): RegisterResult => ({ error, values })
+  const name = values.name.trim()
+  const email = values.email.trim().toLowerCase()
   const password = formData.get('password') as string
 
   if (!name || !email || !password || password.length < 6) {
-    return { error: 'Por favor completa todos los campos. La contraseña debe tener al menos 6 caracteres.' }
+    return fail('Por favor completa todos los campos. La contraseña debe tener al menos 6 caracteres.')
   }
   // La política de privacidad fija la edad mínima en 14 años (la edad a la
   // que se puede consentir el tratamiento de datos en España).
   if (formData.get('age') !== 'on') {
-    return { error: 'Para crear una cuenta debes confirmar que tienes 14 años o más.' }
+    return fail('Para crear una cuenta debes confirmar que tienes 14 años o más.')
   }
   if (name.length > MAX_NAME) {
-    return { error: `El nombre no puede tener más de ${MAX_NAME} caracteres.` }
+    return fail(`El nombre no puede tener más de ${MAX_NAME} caracteres.`)
   }
   if (email.length > MAX_EMAIL || !EMAIL_RE.test(email)) {
-    return { error: 'Introduce un correo electrónico válido.' }
+    return fail('Introduce un correo electrónico válido.')
   }
   if (new TextEncoder().encode(password).length > MAX_PASSWORD) {
-    return { error: 'La contraseña es demasiado larga.' }
+    return fail('La contraseña es demasiado larga.')
   }
   if (!hit(`register:${clientIp(await headers())}`, 5, 60 * 60 * 1000)) {
-    return { error: 'Demasiados registros desde esta conexión. Inténtalo de nuevo en una hora.' }
+    return fail('Demasiados registros desde esta conexión. Inténtalo de nuevo en una hora.')
   }
 
   const existing = await prisma.user.findUnique({ where: { email } })
   if (existing) {
-    return { error: 'Ya existe una cuenta con ese correo electrónico.' }
+    return fail('Ya existe una cuenta con ese correo electrónico.')
   }
 
   const hashed = await bcrypt.hash(password, 10)
@@ -49,8 +63,12 @@ export async function registerUser(_state: unknown, formData: FormData) {
   return { success: true }
 }
 
-export async function loginUser(_state: unknown, formData: FormData) {
-  const email = (formData.get('email') as string)?.trim().toLowerCase()
+type LoginResult = { error: string; email: string } | undefined
+
+export async function loginUser(_state: unknown, formData: FormData): Promise<LoginResult> {
+  const rawEmail = formData.get('email')
+  const typed = typeof rawEmail === 'string' ? rawEmail : ''
+  const email = typed.trim().toLowerCase()
   const password = formData.get('password') as string
   const raw = formData.get('callbackUrl') as string | null
   const redirectTo = raw && raw.startsWith('/') ? raw : '/'
@@ -59,10 +77,10 @@ export async function loginUser(_state: unknown, formData: FormData) {
     await signIn('credentials', { email, password, redirectTo })
   } catch (error) {
     if (error instanceof CredentialsSignin && error.code === 'too_many_attempts') {
-      return { error: 'Demasiados intentos. Espera 15 minutos y vuelve a probar.' }
+      return { error: 'Demasiados intentos. Espera 15 minutos y vuelve a probar.', email: typed }
     }
     if (error instanceof AuthError) {
-      return { error: 'Correo o contraseña incorrectos.' }
+      return { error: 'Correo o contraseña incorrectos.', email: typed }
     }
     throw error
   }
