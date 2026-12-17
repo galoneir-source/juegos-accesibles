@@ -51,7 +51,7 @@ export default function AccountForms({ name, email, passwordChanged }: { name: s
 
         {/* key: tras guardar, los campos vuelven a montarse con los valores nuevos.
             Si hay un error, conservan lo que se había escrito (profileState.values). */}
-        <form key={`${name}|${email}`} action={profileAction} className="space-y-5">
+        <form key={`${name}|${email}`} action={profileAction} onSubmit={(e) => { if (profilePending) e.preventDefault() }} className="space-y-5">
           <div>
             <label htmlFor="profileName" className="block text-sm font-medium mb-1">
               Nombre
@@ -108,9 +108,9 @@ export default function AccountForms({ name, email, passwordChanged }: { name: s
           </div>
           <button
             type="submit"
-            disabled={profilePending}
+            aria-disabled={profilePending}
             aria-busy={profilePending}
-            className={`px-5 py-2.5 rounded bg-[#ffd700] text-black font-bold text-base hover:bg-[#ffec6e] disabled:opacity-50 cursor-pointer transition-colors ${FOCUS_RING}`}
+            className={`px-5 py-2.5 rounded bg-[#ffd700] text-black font-bold text-base hover:bg-[#ffec6e] aria-disabled:opacity-50 cursor-pointer transition-colors ${FOCUS_RING}`}
           >
             {profilePending ? 'Guardando...' : 'Guardar cambios'}
           </button>
@@ -129,7 +129,7 @@ export default function AccountForms({ name, email, passwordChanged }: { name: s
           </p>
         )}
 
-        <form action={pwAction} className="space-y-5">
+        <form action={pwAction} onSubmit={(e) => { if (pwPending) e.preventDefault() }} className="space-y-5">
           <div>
             <label htmlFor="currentPassword" className="block text-sm font-medium mb-1">
               Contraseña actual
@@ -159,9 +159,9 @@ export default function AccountForms({ name, email, passwordChanged }: { name: s
           </p>
           <button
             type="submit"
-            disabled={pwPending}
+            aria-disabled={pwPending}
             aria-busy={pwPending}
-            className={`px-5 py-2.5 rounded bg-[#ffd700] text-black font-bold text-base hover:bg-[#ffec6e] disabled:opacity-50 cursor-pointer transition-colors ${FOCUS_RING}`}
+            className={`px-5 py-2.5 rounded bg-[#ffd700] text-black font-bold text-base hover:bg-[#ffec6e] aria-disabled:opacity-50 cursor-pointer transition-colors ${FOCUS_RING}`}
           >
             {pwPending ? 'Cambiando...' : 'Cambiar contraseña'}
           </button>
@@ -178,7 +178,7 @@ export default function AccountForms({ name, email, passwordChanged }: { name: s
 
         {delState?.error && <p role="alert" className={ERROR}>{delState.error}</p>}
 
-        <form action={delAction} className="space-y-5">
+        <form action={delAction} onSubmit={(e) => { if (delPending) e.preventDefault() }} className="space-y-5">
           <div>
             <label htmlFor="deletePassword" className="block text-sm font-medium mb-1">
               Contraseña, para confirmar
@@ -187,10 +187,10 @@ export default function AccountForms({ name, email, passwordChanged }: { name: s
           </div>
           <button
             type="submit"
-            disabled={delPending}
+            aria-disabled={delPending}
             aria-busy={delPending}
             aria-describedby="eliminar-aviso"
-            className={`px-5 py-2.5 rounded bg-[#ef4444] text-white font-bold text-base hover:bg-[#dc2626] disabled:opacity-50 cursor-pointer transition-colors ${FOCUS_RING}`}
+            className={`px-5 py-2.5 rounded bg-[#ef4444] text-white font-bold text-base hover:bg-[#dc2626] aria-disabled:opacity-50 cursor-pointer transition-colors ${FOCUS_RING}`}
           >
             {delPending ? 'Eliminando...' : 'Eliminar mi cuenta'}
           </button>

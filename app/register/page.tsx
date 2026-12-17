@@ -40,7 +40,7 @@ export default function RegisterPage() {
           </p>
         )}
 
-        <form action={action} className="space-y-5">
+        <form action={action} onSubmit={(e) => { if (pending) e.preventDefault() }} className="space-y-5">
           <div>
             <label htmlFor="name" className="block text-sm font-medium mb-1">
               Nombre
@@ -108,8 +108,8 @@ export default function RegisterPage() {
 
           <button
             type="submit"
-            disabled={pending}
-            className="w-full py-3 rounded bg-[#ffd700] text-black font-bold text-base hover:bg-[#ffec6e] disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#ffd700] focus-visible:ring-offset-2 focus-visible:ring-offset-black transition-colors"
+            aria-disabled={pending}
+            className="w-full py-3 rounded bg-[#ffd700] text-black font-bold text-base hover:bg-[#ffec6e] aria-disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#ffd700] focus-visible:ring-offset-2 focus-visible:ring-offset-black transition-colors"
             aria-busy={pending}
           >
             {pending ? 'Creando cuenta...' : 'Crear cuenta'}

@@ -1,18 +1,21 @@
 'use client'
 
-import { useActionState, useEffect } from 'react'
+import { useActionState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { requestPasswordReset } from '@/app/actions/password-reset'
-import { announceAssertive, announcePolite } from '@/lib/announce'
+import { announceAssertive } from '@/lib/announce'
 
 const SENT = 'Si hay una cuenta con ese correo, te hemos enviado un enlace para elegir una contraseña nueva. Caduca en una hora; si no lo ves, mira en la carpeta de correo no deseado.'
 
 export default function RecuperarPage() {
   const [state, action, pending] = useActionState(requestPasswordReset, undefined)
+  const sentRef = useRef<HTMLParagraphElement>(null)
 
+  // Al enviarse, el formulario (y con él el botón que tenía el foco)
+  // desaparece: el foco pasa al mensaje, que el lector lee al recibirlo.
   useEffect(() => {
     if (state?.error) announceAssertive(`Error: ${state.error}`)
-    if (state?.success) announcePolite(SENT)
+    if (state?.success) sentRef.current?.focus()
   }, [state])
 
   return (
@@ -27,11 +30,11 @@ export default function RecuperarPage() {
         )}
 
         {state?.success ? (
-          <p role="status" className="mb-4 p-3 rounded bg-[#1a3a1a] border border-[#22c55e] text-[#22c55e] text-sm">
+          <p ref={sentRef} tabIndex={-1} role="status" className="mb-4 p-3 rounded bg-[#1a3a1a] border border-[#22c55e] text-[#22c55e] text-sm">
             {SENT}
           </p>
         ) : (
-          <form action={action} className="space-y-5">
+          <form action={action} onSubmit={(e) => { if (pending) e.preventDefault() }} className="space-y-5">
             <p id="recuperar-ayuda" className="text-sm text-[#999]">
               Escribe el correo con el que te registraste y te enviaremos un enlace para elegir una contraseña nueva.
             </p>
@@ -52,9 +55,9 @@ export default function RecuperarPage() {
             </div>
             <button
               type="submit"
-              disabled={pending}
+              aria-disabled={pending}
               aria-busy={pending}
-              className="w-full py-3 rounded bg-[#ffd700] text-black font-bold text-base hover:bg-[#ffec6e] disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#ffd700] focus-visible:ring-offset-2 focus-visible:ring-offset-black transition-colors"
+              className="w-full py-3 rounded bg-[#ffd700] text-black font-bold text-base hover:bg-[#ffec6e] aria-disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#ffd700] focus-visible:ring-offset-2 focus-visible:ring-offset-black transition-colors"
             >
               {pending ? 'Enviando...' : 'Enviar enlace'}
             </button>
