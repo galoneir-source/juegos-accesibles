@@ -38,7 +38,7 @@ export default function ResetForm({ token }: { token: string }) {
         </p>
       )}
 
-      <form action={action} className="space-y-5">
+      <form action={action} onSubmit={(e) => { if (pending) e.preventDefault() }} className="space-y-5">
         <input type="hidden" name="token" value={token} />
         <div>
           <label htmlFor="password" className="block text-sm font-medium mb-1">
@@ -60,9 +60,9 @@ export default function ResetForm({ token }: { token: string }) {
         </div>
         <button
           type="submit"
-          disabled={pending}
+          aria-disabled={pending}
           aria-busy={pending}
-          className="w-full py-3 rounded bg-[#ffd700] text-black font-bold text-base hover:bg-[#ffec6e] disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#ffd700] focus-visible:ring-offset-2 focus-visible:ring-offset-black transition-colors"
+          className="w-full py-3 rounded bg-[#ffd700] text-black font-bold text-base hover:bg-[#ffec6e] aria-disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#ffd700] focus-visible:ring-offset-2 focus-visible:ring-offset-black transition-colors"
         >
           {pending ? 'Guardando...' : 'Guardar contraseña'}
         </button>
