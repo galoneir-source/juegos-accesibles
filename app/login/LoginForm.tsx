@@ -68,6 +68,7 @@ export default function LoginForm({ registered, deleted, reset, callbackUrl }: P
             name="email"
             type="email"
             autoComplete="email"
+            defaultValue={state?.email}
             required
             className="w-full px-4 py-2.5 rounded bg-[#1a1a1a] border border-[#444] text-[#f0f0f0] text-base focus:outline-none focus:ring-2 focus:ring-[#ffd700]"
             aria-describedby="email-hint"

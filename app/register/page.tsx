@@ -48,6 +48,7 @@ export default function RegisterPage() {
             <input
               id="name"
               name="name"
+              defaultValue={state?.values?.name}
               type="text"
               autoComplete="name"
               required
@@ -65,6 +66,7 @@ export default function RegisterPage() {
               name="email"
               type="email"
               autoComplete="email"
+              defaultValue={state?.values?.email}
               required
               maxLength={254}
               className="w-full px-4 py-2.5 rounded bg-[#1a1a1a] border border-[#444] text-[#f0f0f0] text-base focus:outline-none focus:ring-2 focus:ring-[#ffd700]"
@@ -95,6 +97,7 @@ export default function RegisterPage() {
               id="age"
               name="age"
               type="checkbox"
+              defaultChecked={state?.values?.age}
               required
               className="mt-1 h-5 w-5 shrink-0 accent-[#ffd700] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd700] focus-visible:ring-offset-2 focus-visible:ring-offset-black"
             />
