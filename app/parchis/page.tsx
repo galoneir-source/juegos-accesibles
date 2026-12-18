@@ -402,10 +402,10 @@ export default function ParchisPage() {
               return (
                 <button
                   key={i}
-                  onClick={() => movePiece(i)}
-                  disabled={!canMove}
+                  onClick={() => { if (canMove) movePiece(i) }}
+                  aria-disabled={!canMove}
                   aria-label={`Ficha ${i + 1}: ${stepTag(RED_EXIT, step)}${stepLabelExtra(RED_EXIT, step)}${canMove ? ' — pulsa para mover' : ''}`}
-                  className={`px-3 py-2 rounded text-sm font-mono border-2 transition-colors disabled:cursor-default ${
+                  className={`px-3 py-2 rounded text-sm font-mono border-2 transition-colors aria-disabled:cursor-default ${
                     step >= GOAL
                       ? 'border-[#22c55e] text-[#22c55e] bg-[#22c55e]/10'
                       : canMove

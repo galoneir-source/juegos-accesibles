@@ -352,7 +352,8 @@ export default function MatesRapidasPage() {
               className="flex-1 min-w-0 bg-[#111] border border-[#444] rounded-md px-4 py-3 text-2xl font-mono text-[#ffd700] focus:outline-none focus:ring-3 focus:ring-[#ffd700] focus:ring-offset-2 focus:ring-offset-black"
               aria-label="Escribe tu respuesta numérica"
               autoComplete="off"
-              disabled={answered.current}
+              readOnly={answered.current}
+              aria-readonly={answered.current}
             />
             <Button
               onClick={handleSubmit}

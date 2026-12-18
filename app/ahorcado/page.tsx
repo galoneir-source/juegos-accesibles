@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import GameShell from '@/components/games/GameShell'
 import Button from '@/components/ui/Button'
 import { announceAssertive, announcePolite } from '@/lib/announce'
@@ -31,6 +31,10 @@ export default function HangmanPage() {
   const [started, setStarted] = useState(false)
   const [loading, setLoading] = useState(false)
   const [finished, setFinished] = useState(false)
+  // La última letra desaparece con el teclado al acabar: el foco pasa al
+  // título del resultado para no quedarse en <body>.
+  const endRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { if (finished) endRef.current?.focus() }, [finished])
   const [won, setWon] = useState(false)
   const [score, setScore] = useState(0)
   const [saved, setSaved] = useState(false)
@@ -149,7 +153,7 @@ export default function HangmanPage() {
     return (
       <GameShell title="Ahorcado" instructions={INSTRUCTIONS} score={score} helpKey="1" rereadKey="2">
         <div className="text-center space-y-6">
-          <h2 className="text-2xl" style={{ color: won ? '#22c55e' : '#ef4444' }}>
+          <h2 ref={endRef} tabIndex={-1} className="text-2xl focus:outline-none" style={{ color: won ? '#22c55e' : '#ef4444' }}>
             {won ? '¡Ganaste!' : 'Perdiste'}
           </h2>
           <p className="text-xl">La palabra era: <strong className="text-[#ffd700]">{wordData.word}</strong></p>

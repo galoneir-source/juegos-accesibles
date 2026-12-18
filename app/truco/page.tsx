@@ -875,9 +875,9 @@ export default function TrucoPage() {
               <button
                 key={card.id}
                 onClick={() => isPlaying ? playCard(i) : undefined}
-                disabled={!isPlaying}
+                aria-disabled={!isPlaying}
                 aria-label={`${i + 1}: ${cardFaceLabel(card)}${isPlaying ? ' — pulsa para jugar' : ''}`}
-                className="focus:outline-none focus:ring-2 focus:ring-[#ffd700] rounded disabled:cursor-default"
+                className="focus:outline-none focus:ring-2 focus:ring-[#ffd700] rounded aria-disabled:cursor-default"
               >
                 <CardVisual card={card} />
               </button>
