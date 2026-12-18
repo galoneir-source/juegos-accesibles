@@ -432,8 +432,8 @@ export default function ConectaCuatroPage() {
                     ? 'bg-yellow-500 text-black'
                     : 'bg-[#162030] text-[#556] hover:bg-[#1e3048]'
                 }`}
-                onClick={() => { moveCol(c); setTimeout(handleDrop, 0) }}
-                disabled={thinking}
+                onClick={() => { if (thinking) return; moveCol(c); setTimeout(handleDrop, 0) }}
+                aria-disabled={thinking}
                 aria-label={`Columna ${c + 1}: ${describeCol(c, board)}`}
               >
                 {c + 1}

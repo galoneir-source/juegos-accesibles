@@ -78,6 +78,7 @@ export default function AnagramasPage() {
   const [saveError, setSaveError]         = useState('')
 
   const inputRef     = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (phase === 'playing') inputRef.current?.focus() }, [phase])
   const roundDoneRef = useRef(false)
 
   // Timer: one tick per second while playing and not paused
@@ -153,9 +154,10 @@ export default function AnagramasPage() {
     setLoading(false)
     setPhase('playing')
     audio.start()
+    // El foco lo pone el efecto de `phase` (el botón «Comenzar» desaparece);
+    // el anuncio llega después, para que el cambio de foco no lo corte.
     setTimeout(() => {
       announceAssertive(`Juego iniciado. Palabra 1 de ${TOTAL_ROUNDS}: ${sc}`)
-      inputRef.current?.focus()
     }, 400)
   }
 
@@ -183,6 +185,8 @@ export default function AnagramasPage() {
   function revealHint() {
     if (!wordData || hintUsed || roundDoneRef.current || phase !== 'playing') return
     setHintUsed(true)
+    // El botón Pista desaparece al usarlo: el foco vuelve a la respuesta.
+    inputRef.current?.focus()
     announceAssertive(`Pista: ${wordData.hint}. Penalización: ${HINT_COST} puntos.`)
   }
 

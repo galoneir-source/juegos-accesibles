@@ -646,16 +646,16 @@ export default function GinRummyPage() {
           <div className="flex gap-3 items-center">
             <button
               onClick={drawFromDeck}
-              disabled={!isPlaying || turnStep !== 'draw'}
+              aria-disabled={!isPlaying || turnStep !== 'draw'}
               aria-label={`Tecla M: Robar del mazo (${deck.length} cartas)`}
-              className="w-12 h-16 rounded border-2 border-[#555] bg-[#1e1e2e] flex items-center justify-center text-[#999] text-xs hover:border-[#ffd700] disabled:opacity-40 transition-colors"
+              className="w-12 h-16 rounded border-2 border-[#555] bg-[#1e1e2e] flex items-center justify-center text-[#999] text-xs hover:border-[#ffd700] aria-disabled:opacity-40 transition-colors"
             >
               M
             </button>
             {topDiscard ? (
               <button
                 onClick={drawFromDiscard}
-                disabled={!isPlaying || turnStep !== 'draw'}
+                aria-disabled={!isPlaying || turnStep !== 'draw'}
                 aria-label={`Tecla D: Robar del descarte: ${cardFaceLabel(topDiscard)}`}
               >
                 <CardVisual card={topDiscard} />
@@ -691,8 +691,8 @@ export default function GinRummyPage() {
                 }}
                 aria-label={`${cardKey(i)}: ${cardFaceLabel(card)}${selectedIdx === i ? ' (seleccionada)' : ''}`}
                 aria-pressed={selectedIdx === i}
-                disabled={!isPlaying}
-                className="focus:outline-none focus:ring-2 focus:ring-[#ffd700] rounded disabled:cursor-default"
+                aria-disabled={!isPlaying}
+                className="focus:outline-none focus:ring-2 focus:ring-[#ffd700] rounded aria-disabled:cursor-default"
               >
                 <CardVisual card={card} selected={selectedIdx === i} />
               </button>

@@ -431,7 +431,7 @@ export default function GeneralaPage() {
                 <button
                   key={i}
                   onClick={() => toggleHold(i)}
-                  disabled={!hasRolled}
+                  aria-disabled={!hasRolled}
                   aria-label={`Dado ${i + 1}: ${d}${held[i] ? ', guardado' : ''}`}
                   aria-pressed={held[i]}
                   className={`

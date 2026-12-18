@@ -88,6 +88,9 @@ export default function SecuenciasPage() {
     setSaveError('')
     setRows(Array.from({ length: n }, () => ({ ...blank })))
     goPhase('preview')
+    // El botón de dificultad desaparece al empezar: el foco pasa ya al tablero
+    // (antes solo al acabar la vista previa, y mientras tanto se quedaba en <body>).
+    setTimeout(() => boardRef.current?.focus(), 100)
 
     audio.start()
     announcePolite(`${DIFF_LABEL[diff]}: ${n} filas. Tono agudo = seguro. Tono grave = peligroso.`)

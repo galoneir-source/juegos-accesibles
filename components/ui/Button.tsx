@@ -29,9 +29,19 @@ export default function Button({
   onClick,
   className = '',
   children,
+  disabled,
   ...props
 }: ButtonProps) {
+  // Sin el atributo `disabled`: un botón que se desactiva al pulsarlo (una letra
+  // ya probada, la magia en recarga, mientras carga…) echaba el foco a <body> y
+  // con lector de pantalla había que volver a buscar el juego. Con
+  // aria-disabled el foco se queda en el botón, el lector dice «no disponible»
+  // y el clic (ratón, Intro o Espacio) se ignora.
   function handleClick(e: React.MouseEvent<HTMLButtonElement>) {
+    if (disabled) {
+      e.preventDefault()
+      return
+    }
     if (playSound) audio.click()
     onClick?.(e)
   }
@@ -39,7 +49,8 @@ export default function Button({
   return (
     <button
       onClick={handleClick}
-      className={`rounded-md transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#ffd700] focus-visible:ring-offset-2 focus-visible:ring-offset-black cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
+      aria-disabled={disabled || undefined}
+      className={`rounded-md transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-[#ffd700] focus-visible:ring-offset-2 focus-visible:ring-offset-black cursor-pointer aria-disabled:opacity-50 aria-disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
       {...props}
     >
       {children}
