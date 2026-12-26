@@ -4,8 +4,9 @@
 // cambiado. Lo llama scripts/deploy.sh tras un despliegue correcto.
 //
 // Cómo sabe qué ha cambiado: lee el sitemap de la build activa, descarga cada
-// página y calcula una huella de su contenido visible (texto, metadatos y
-// JSON-LD; sin los <script> de Next, que cambian en cada build). Compara con
+// página y calcula una huella de su contenido propio (texto, metadatos y
+// JSON-LD; sin los <script> de Next, que cambian en cada build, ni la cabecera
+// y el pie, que son comunes: un retoque ahí no es una página nueva). Compara con
 // las huellas del envío anterior, guardadas en .indexnow-state.json, y envía
 // solo las URL nuevas, cambiadas o desaparecidas del sitemap.
 //
@@ -48,8 +49,12 @@ function fingerprint(html) {
     if (/\b(?:name|property)="|rel="canonical"/.test(m[0])) keep.push(m[0])
   }
   const title = html.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? ''
+  // El <h1> está en la cabecera, pero es de cada página: se conserva.
+  for (const m of html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)) keep.push(m[1].replace(/<!--[\s\S]*?-->/g, ''))
   const text = html
-    .replace(/<(script|style|template)\b[\s\S]*?<\/\1>/g, ' ')
+    .replace(/<(script|style|template|header|footer)\b[\s\S]*?<\/\1>/g, ' ')
+    // React separa los textos contiguos con comentarios vacíos: no son un cambio.
+    .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
