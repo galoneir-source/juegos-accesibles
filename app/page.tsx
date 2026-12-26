@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { auth, signOut } from '@/lib/auth'
 import { prisma } from '@/lib/db'
 import { CATEGORIES, GAMES, SITE_NAME, SITE_URL, socialMetadata } from '@/lib/games'
+import { NEWS } from '@/lib/news'
 
 const TITLE = 'Juegos accesibles para ciegos gratis, con NVDA, JAWS y VoiceOver'
 const DESCRIPTION =
@@ -42,6 +43,19 @@ const jsonLd = JSON.stringify({
     },
   ],
 }).replace(/</g, '\\u003c')
+
+// Cuatro juegos de estilos distintos para quien llega por primera vez.
+const STARTERS: { id: (typeof GAMES)[number]['id']; why: string }[] = [
+  { id: 'wordle', why: 'palabras. Partidas cortas y sin prisa: adivina una palabra de 5 letras.' },
+  { id: 'pong-audio', why: 'sonido. Sigue la pelota de oído; mejor con auriculares.' },
+  { id: 'truco', why: 'cartas. Truco argentino contra el ordenador, a 15 puntos.' },
+  { id: 'oeste', why: 'aventura de texto. Explora el Lejano Oeste escribiendo órdenes.' },
+]
+
+const LINK = 'text-[#ffd700] underline hover:text-white'
+const gameById = (id: string) => GAMES.find((game) => game.id === id)!
+const latestUpdate = NEWS[0]
+const latestGame = NEWS.find((entry) => entry.newGame)
 
 export default async function Home() {
   const session = await auth()
@@ -116,6 +130,27 @@ export default async function Home() {
               .
             </li>
           </ul>
+        </section>
+
+        <section aria-labelledby="empieza-por-aqui" className="mb-10 text-base leading-relaxed">
+          <h2 id="empieza-por-aqui" className="text-xl font-bold mb-3">Empieza por aquí</h2>
+          <p className="mb-3">¿Es tu primera vez? Prueba uno de estos cuatro, cada uno de un estilo:</p>
+          <ul className="list-disc pl-6 space-y-2">
+            {STARTERS.map(({ id, why }) => (
+              <li key={id}>
+                <Link href={gameById(id).href} className={LINK}>{gameById(id).label}</Link>: {why}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4">
+            {latestGame?.newGame && (
+              <>
+                Último juego: <Link href={gameById(latestGame.newGame).href} className={LINK}>{gameById(latestGame.newGame).label}</Link>,{' '}
+                <time dateTime={latestGame.date}>{latestGame.label}</time>.{' '}
+              </>
+            )}
+            Últimas mejoras: <time dateTime={latestUpdate.date}>{latestUpdate.label}</time>.
+          </p>
         </section>
 
         {CATEGORIES.map((category) => (
