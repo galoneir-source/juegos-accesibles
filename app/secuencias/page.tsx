@@ -7,6 +7,8 @@ import { announceAssertive, announcePolite } from '@/lib/announce'
 import { audio } from '@/lib/audio'
 import { saveScore } from '@/app/actions/scores'
 import { useLang } from '@/lib/lang'
+import ToneAnnounceOption from '@/components/games/ToneAnnounceOption'
+import { getAnnounceTones, useAnnounceTones } from '@/lib/tone-announce'
 
 type Difficulty  = 'facil' | 'medio' | 'dificil'
 type Side        = 'left' | 'right'
@@ -121,6 +123,7 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
 export default function SecuenciasPage() {
   const lang = useLang()
   const t = TEXT[lang]
+  const announceTones = useAnnounceTones()
   const seqRef   = useRef<Side[]>([])
   const stepRef  = useRef(0)
   const scoreRef = useRef(0)
@@ -171,7 +174,8 @@ export default function SecuenciasPage() {
 
     audio.start()
     announcePolite(t.begin(t.levels[diff], n))
-    await wait(1200)
+    // Sin anuncios, más margen para que las instrucciones acaben antes del primer tono.
+    await wait(getAnnounceTones() ? 1200 : 3500)
 
     for (let i = 0; i < n; i++) {
       setPreviewRow(i)
@@ -183,7 +187,7 @@ export default function SecuenciasPage() {
         next[i] = { left: safeLeft ? 'safe' : 'dead', right: safeLeft ? 'dead' : 'safe' }
         return next
       })
-      announcePolite(t.previewRow(i + 1, safeLeft))
+      if (getAnnounceTones()) announcePolite(t.previewRow(i + 1, safeLeft))
       playTone(safeLeft ? 880 : 220)
       await wait(550)
       playTone(safeLeft ? 220 : 880)
@@ -305,6 +309,7 @@ export default function SecuenciasPage() {
               </Button>
             ))}
           </div>
+          <ToneAnnounceOption />
         </div>
       </GameShell>
     )
@@ -353,7 +358,8 @@ export default function SecuenciasPage() {
       <div className="flex flex-col items-center gap-4">
 
         {/* Status */}
-        <div className="h-6 text-center" aria-live="polite">
+        {/* Con los anuncios desactivados, «Escuchando fila…» tampoco se lee. */}
+        <div className="h-6 text-center" aria-live={phase === 'preview' && !announceTones ? 'off' : 'polite'}>
           {phase === 'preview' && (
             <p className="text-[#ffd700] text-sm">
               {previewRow >= 0 ? t.listeningRow(previewRow + 1, n) : t.preparing}

@@ -49,7 +49,7 @@ export const GAMES_EN: GameEn[] = [
     meta: 'Sound memory game for blind players: listen to a sequence of notes and repeat it in the same order. Free, keyboard only, works with screen readers.',
     desc: 'Listen to a sequence of notes and play it back in the same order. Each round adds one more.',
     how: 'A memory game with nothing to look at: the game plays a sequence of notes and you repeat it in the same order. Each of the 8 buttons has its own note, so with a little practice you will recognize them by ear.',
-    controls: 'Keys 1 to 8, or the numbered buttons, play the notes. R reads the level and score, and H reads the instructions.',
+    controls: 'Keys 1 to 8, or the numbered buttons, play the notes. R reads the level and score, and H reads the instructions. On the start screen you can uncheck “Announce each tone” to keep your screen reader quiet while the sequence plays.',
     scoring: 'You start with 3 notes and each round adds one more, up to 8. One mistake ends the game.',
   },
   {
@@ -59,7 +59,7 @@ export const GAMES_EN: GameEn[] = [
     meta: 'Audio memory game for blind players: cross a glass bridge by remembering which panels are safe. High tone, safe; low tone, danger. Free to play.',
     desc: 'Cross a bridge of glass panels. A high tone means safe and a low tone means danger: memorize them all, then jump.',
     how: 'You have to cross a bridge made of glass panels. Before you jump, you hear the two panels in every row, left and then right: a high tone is a safe panel and a low tone is one that will break. First you listen, then you jump from memory.',
-    controls: 'Left arrow or A jumps to the left panel, and Right arrow or D jumps to the right one. R reads your current row and H reads the instructions.',
+    controls: 'Left arrow or A jumps to the left panel, and Right arrow or D jumps to the right one. R reads your current row and H reads the instructions. On the start screen you can uncheck “Announce each tone” to keep your screen reader quiet while the sequence plays.',
     scoring: 'There are three bridge lengths: 5 jumps on Easy, 8 on Medium and 12 on Hard. You get points for every jump and a bonus for reaching the other side.',
   },
 ]
