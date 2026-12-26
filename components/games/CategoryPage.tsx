@@ -105,6 +105,15 @@ export default function CategoryPage({ id }: { id: string }) {
           </p>
         ))}
 
+        {id === 'audio' && (
+          // <a> normal: la carga completa cambia el lang de <html>.
+          <p lang="en" className="text-base leading-relaxed">
+            <a href="/en" hrefLang="en" className="text-[#ffd700] underline hover:text-white">
+              Play these audio games in English
+            </a>
+          </p>
+        )}
+
         <section aria-labelledby="lista-juegos" className="mt-10">
           <h2 id="lista-juegos" className="text-xl font-bold mb-4">
             Los {games.length} juegos
