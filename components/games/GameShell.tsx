@@ -4,8 +4,22 @@ import { useEffect } from 'react'
 import Link from 'next/link'
 import Button from '@/components/ui/Button'
 import { announcePolite } from '@/lib/announce'
+import { useLang } from '@/lib/lang'
 import VolumeControl from '@/components/games/VolumeControl'
 import TouchControls from '@/components/games/TouchControls'
+
+const TEXT = {
+  es: {
+    heading: (title: string) => `${title} accesible para ciegos`,
+    help: 'instrucciones', reread: 'releer estado', key: 'Tecla', score: 'Puntos', home: '/',
+    listen: 'Escuchar instrucciones',
+  },
+  en: {
+    heading: (title: string) => `${title} for blind players`,
+    help: 'instructions', reread: 'read status', key: 'Key', score: 'Score', home: '/en',
+    listen: 'Hear instructions',
+  },
+}
 
 interface GameShellProps {
   title: string
@@ -30,6 +44,7 @@ export default function GameShell({
   title, instructions, score, children, onHelp, onReread, disableKeyShortcuts,
   helpKey = 'h', rereadKey = 'r',
 }: GameShellProps) {
+  const t = TEXT[useLang()]
   useEffect(() => {
     if (disableKeyShortcuts) return
     function handleKey(e: KeyboardEvent) {
@@ -48,8 +63,8 @@ export default function GameShell({
   }, [instructions, onHelp, onReread, disableKeyShortcuts, helpKey, rereadKey])
 
   const shortcuts = [
-    helpKey && { key: helpKey, label: 'instrucciones' },
-    rereadKey && { key: rereadKey, label: 'releer estado' },
+    helpKey && { key: helpKey, label: t.help },
+    rereadKey && { key: rereadKey, label: t.reread },
   ].filter((s) => !!s)
 
   return (
@@ -58,16 +73,16 @@ export default function GameShell({
           toda región (axe: «region»). */}
       <header>
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#333]">
-          <h1 className="text-xl font-bold text-[#ffd700]">{title} accesible para ciegos</h1>
+          <h1 className="text-xl font-bold text-[#ffd700]">{t.heading(title)}</h1>
           <div className="flex items-center gap-4">
             {/* Sin aria-live: cada juego dice la puntuación en sus propios
                 anuncios y en su tecla de estado. Como región viva, «Puntos: N»
                 sonaba suelto tras cada sala, salto o jugada, encima del
                 mensaje del juego (revisado juego a juego el 2026-11-10). */}
             <span className="text-lg font-mono">
-              Puntos: <strong>{score}</strong>
+              {t.score}: <strong>{score}</strong>
             </span>
-            <Link href="/" className="text-[#ffd700] underline hover:text-white text-sm">
+            <Link href={t.home} className="text-[#ffd700] underline hover:text-white text-sm">
               ← Lobby
             </Link>
           </div>
@@ -78,7 +93,7 @@ export default function GameShell({
             {shortcuts.map((s, i) => (
               <span key={s.key}>
                 {i > 0 && <>{' '}&nbsp;|&nbsp;{' '}</>}
-                Tecla <kbd className="bg-[#333] text-[#f0f0f0] px-1 rounded">{s.key.toUpperCase()}</kbd> = {s.label}
+                {t.key} <kbd className="bg-[#333] text-[#f0f0f0] px-1 rounded">{s.key.toUpperCase()}</kbd> = {s.label}
               </span>
             ))}
           </div>
@@ -92,7 +107,7 @@ export default function GameShell({
 
       <footer className="px-6 py-3 border-t border-[#333] flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
         <Button variant="ghost" size="sm" onClick={() => announcePolite(instructions)}>
-          Escuchar instrucciones
+          {t.listen}
         </Button>
         <VolumeControl />
       </footer>

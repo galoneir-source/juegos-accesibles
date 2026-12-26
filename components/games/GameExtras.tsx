@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { GAMES, gameJsonLd, relatedGames } from '@/lib/games'
+import { GAMES_EN } from '@/lib/games-en'
 import { GAME_GUIDES } from '@/lib/game-guides'
 
 // Lo que el layout de cada juego añade a su página, renderizado en el
@@ -9,6 +10,7 @@ import { GAME_GUIDES } from '@/lib/game-guides'
 export default function GameExtras({ slug }: { slug: string }) {
   const label = GAMES.find((g) => g.href === `/${slug}`)?.label
   const guide = GAME_GUIDES[slug]
+  const english = GAMES_EN.find((g) => g.es === slug)
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: gameJsonLd(slug) }} />
@@ -50,6 +52,14 @@ export default function GameExtras({ slug }: { slug: string }) {
               Ver todos los juegos
             </Link>
           </p>
+          {english && (
+            // <a> normal: la carga completa cambia el lang de <html>.
+            <p className="mt-3">
+              <a href={`/en/${english.slug}`} lang="en" hrefLang="en" className="text-[#ffd700] underline hover:text-white">
+                {english.label}: play this game in English
+              </a>
+            </p>
+          )}
         </div>
       </nav>
     </>

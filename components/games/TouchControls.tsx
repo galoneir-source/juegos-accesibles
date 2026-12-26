@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef } from 'react'
 import { usePathname } from 'next/navigation'
+import { langOf } from '@/lib/lang'
 import { TOUCH_CONTROLS, type TouchKey } from '@/lib/touch-controls'
 
 // Botones para jugar sin teclado físico. Cada botón envía a `window` la misma
@@ -95,7 +96,8 @@ function columns(keys: TouchKey[]): string {
 }
 
 export default function TouchControls() {
-  const slug = usePathname().replace(/^\//, '')
+  const pathname = usePathname()
+  const slug = pathname.replace(/^\//, '')
   const groups = TOUCH_CONTROLS[slug]
   const headingId = useId()
   if (!groups) return null
@@ -103,7 +105,7 @@ export default function TouchControls() {
   return (
     <section aria-labelledby={headingId} className="hidden pointer-coarse:block mt-8 border-t border-[#333] pt-4">
       <h2 id={headingId} className="text-lg font-bold text-[#ffd700] mb-3">
-        Controles táctiles
+        {langOf(pathname) === 'en' ? 'Touch controls' : 'Controles táctiles'}
       </h2>
       <div className="flex flex-col gap-4">
         {groups.map((g) => (

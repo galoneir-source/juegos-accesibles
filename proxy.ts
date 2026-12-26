@@ -2,6 +2,7 @@ import NextAuth from 'next-auth'
 import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server'
 import { authConfig } from '@/lib/auth.config'
 import { GAMES } from '@/lib/games'
+import { EN_PATHS } from '@/lib/games-en'
 import { appCsp, createNonce, STATIC_CSP } from '@/lib/csp'
 
 const { auth } = NextAuth(authConfig)
@@ -33,6 +34,7 @@ const POST_PAGES = new Set([
   '/privacidad',
   ...PROTECTED,
   ...GAMES.map((g) => g.href).filter((href) => !STATIC_GAMES.includes(href)),
+  ...EN_PATHS,
 ])
 
 export async function proxy(request: NextRequest, event: NextFetchEvent) {
@@ -76,6 +78,8 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   const csp = appCsp(createNonce())
   const requestHeaders = new Headers(request.headers)
   requestHeaders.set('Content-Security-Policy', csp)
+  // Idioma de <html> (app/layout.tsx). Un 404 bajo /en sigue en español.
+  requestHeaders.set('x-lang', EN_PATHS.includes(pathname) ? 'en' : 'es')
   const next = () =>
     NextResponse.next({ request: { headers: requestHeaders } })
 

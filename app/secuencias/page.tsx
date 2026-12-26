@@ -6,6 +6,7 @@ import Button from '@/components/ui/Button'
 import { announceAssertive, announcePolite } from '@/lib/announce'
 import { audio } from '@/lib/audio'
 import { saveScore } from '@/app/actions/scores'
+import { useLang } from '@/lib/lang'
 
 type Difficulty  = 'facil' | 'medio' | 'dificil'
 type Side        = 'left' | 'right'
@@ -15,14 +16,88 @@ type CellReveal  = 'unknown' | 'safe' | 'dead'
 interface RowState { left: CellReveal; right: CellReveal }
 
 const STEPS:      Record<Difficulty, number> = { facil: 5,   medio: 8,   dificil: 12 }
-const DIFF_LABEL: Record<Difficulty, string> = { facil: 'Fácil', medio: 'Medio', dificil: 'Difícil' }
 const DIFF_BONUS: Record<Difficulty, number> = { facil: 100, medio: 200, dificil: 400 }
 
-const INSTRUCTIONS =
-  'Secuencias. Antes de saltar escucha los sonidos de cada fila: ' +
-  'tono agudo = plataforma segura, tono grave = plataforma peligrosa. ' +
-  'Memoriza la secuencia y usa ← → o A/D para saltar. ' +
-  'Fácil: 5 saltos · Medio: 8 saltos · Difícil: 12 saltos.'
+// Textos en español y en inglés: el mismo juego se sirve en las dos rutas.
+const TEXT = {
+  es: {
+    title: 'Secuencias',
+    instructions:
+      'Secuencias. Antes de saltar escucha los sonidos de cada fila: ' +
+      'tono agudo = plataforma segura, tono grave = plataforma peligrosa. ' +
+      'Memoriza la secuencia y usa ← → o A/D para saltar. ' +
+      'Fácil: 5 saltos · Medio: 8 saltos · Difícil: 12 saltos.',
+    levels: { facil: 'Fácil', medio: 'Medio', dificil: 'Difícil' },
+    begin: (level: string, n: number) => `${level}: ${n} filas. Tono agudo = seguro. Tono grave = peligroso.`,
+    previewRow: (row: number, leftSafe: boolean) => `Fila ${row}: izquierda ${leftSafe ? 'segura' : 'peligrosa'}.`,
+    go: '¡Empieza! Usa las flechas izquierda y derecha para elegir la plataforma segura.',
+    crossed: (score: number) => `¡Has cruzado el puente! Puntuación: ${score}.`,
+    correct: (row: number, n: number) => `Correcto. Fila ${row} de ${n}.`,
+    fell: (safe: Side) => `¡La plataforma se rompe! La segura era la ${safe === 'left' ? 'izquierda' : 'derecha'}. Has caído.`,
+    intro:
+      'Escucha los tonos de cada plataforma de cristal: agudo = seguro, grave = peligroso. ' +
+      'Memoriza la secuencia y cruza el puente sin caer.',
+    jumps: 'saltos',
+    won: '¡Puente cruzado!',
+    lost: '¡Has caído!',
+    completed: (level: string) => `Completado en nivel ${level}.`,
+    reached: (row: number, n: number) => `Llegaste hasta la fila ${row} de ${n}.`,
+    finalScore: 'Puntuación',
+    again: 'Jugar de nuevo',
+    state: (row: number, n: number) => `Fila ${row} de ${n}. Usa las flechas izquierda y derecha.`,
+    listeningRow: (row: number, n: number) => `Escuchando fila ${row} de ${n}…`,
+    preparing: 'Preparando…',
+    row: 'Fila',
+    board: 'Puente de plataformas de cristal',
+    cell: (row: number, side: Side, reveal: CellReveal) =>
+      `Fila ${row} ${side === 'left' ? 'izquierda' : 'derecha'}` +
+      (reveal === 'unknown' ? '' : reveal === 'safe' ? ': segura' : ': peligrosa'),
+    left: 'Izquierda',
+    right: 'Derecha',
+    hint: '← → o A/D para saltar',
+    save: 'Guardar puntuación',
+    saved: 'Guardado.',
+    scoreSaved: 'Puntuación guardada.',
+  },
+  en: {
+    title: 'Glass Bridge',
+    instructions:
+      'Glass Bridge. Before you jump, listen to the sounds of each row: ' +
+      'a high tone is a safe panel, a low tone is a dangerous one. ' +
+      'Memorize the sequence, then jump with the Left and Right arrows, or A and D. ' +
+      'Easy: 5 jumps. Medium: 8 jumps. Hard: 12 jumps.',
+    levels: { facil: 'Easy', medio: 'Medium', dificil: 'Hard' },
+    begin: (level: string, n: number) => `${level}: ${n} rows. High tone, safe. Low tone, dangerous.`,
+    previewRow: (row: number, leftSafe: boolean) => `Row ${row}: left ${leftSafe ? 'safe' : 'dangerous'}.`,
+    go: 'Go! Use the Left and Right arrows to choose the safe panel.',
+    crossed: (score: number) => `You crossed the bridge! Score: ${score}.`,
+    correct: (row: number, n: number) => `Correct. Row ${row} of ${n}.`,
+    fell: (safe: Side) => `The panel breaks! The safe one was on the ${safe}. You fell.`,
+    intro:
+      'Listen to the tone of each glass panel: high is safe, low is dangerous. ' +
+      'Memorize the sequence and cross the bridge without falling.',
+    jumps: 'jumps',
+    won: 'You crossed the bridge!',
+    lost: 'You fell!',
+    completed: (level: string) => `Completed on ${level}.`,
+    reached: (row: number, n: number) => `You got as far as row ${row} of ${n}.`,
+    finalScore: 'Score',
+    again: 'Play again',
+    state: (row: number, n: number) => `Row ${row} of ${n}. Use the Left and Right arrows.`,
+    listeningRow: (row: number, n: number) => `Listening to row ${row} of ${n}…`,
+    preparing: 'Getting ready…',
+    row: 'Row',
+    board: 'Glass panel bridge',
+    cell: (row: number, side: Side, reveal: CellReveal) =>
+      `Row ${row} ${side}` + (reveal === 'unknown' ? '' : reveal === 'safe' ? ': safe' : ': dangerous'),
+    left: 'Left',
+    right: 'Right',
+    hint: '← → or A/D to jump',
+    save: 'Save score',
+    saved: 'Saved.',
+    scoreSaved: 'Score saved.',
+  },
+}
 
 function playTone(hz: number, dur = 0.35) {
   try {
@@ -44,6 +119,8 @@ function playTone(hz: number, dur = 0.35) {
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
 
 export default function SecuenciasPage() {
+  const lang = useLang()
+  const t = TEXT[lang]
   const seqRef   = useRef<Side[]>([])
   const stepRef  = useRef(0)
   const scoreRef = useRef(0)
@@ -93,7 +170,7 @@ export default function SecuenciasPage() {
     setTimeout(() => boardRef.current?.focus(), 100)
 
     audio.start()
-    announcePolite(`${DIFF_LABEL[diff]}: ${n} filas. Tono agudo = seguro. Tono grave = peligroso.`)
+    announcePolite(t.begin(t.levels[diff], n))
     await wait(1200)
 
     for (let i = 0; i < n; i++) {
@@ -106,7 +183,7 @@ export default function SecuenciasPage() {
         next[i] = { left: safeLeft ? 'safe' : 'dead', right: safeLeft ? 'dead' : 'safe' }
         return next
       })
-      announcePolite(`Fila ${i + 1}: izquierda ${safeLeft ? 'segura' : 'peligrosa'}.`)
+      announcePolite(t.previewRow(i + 1, safeLeft))
       playTone(safeLeft ? 880 : 220)
       await wait(550)
       playTone(safeLeft ? 220 : 880)
@@ -124,7 +201,7 @@ export default function SecuenciasPage() {
     setPreviewRow(-1)
     await wait(450)
     goPhase('playing')
-    announceAssertive('¡Empieza! Usa las flechas izquierda y derecha para elegir la plataforma segura.')
+    announceAssertive(t.go)
     setTimeout(() => boardRef.current?.focus(), 100)
   }
 
@@ -156,9 +233,9 @@ export default function SecuenciasPage() {
         syncScore(ns + bonus)
         goPhase('won')
         audio.start()
-        announceAssertive(`¡Has cruzado el puente! Puntuación: ${ns + bonus}.`)
+        announceAssertive(t.crossed(ns + bonus))
       } else {
-        announcePolite(`Correcto. Fila ${nextStep + 1} de ${seqRef.current.length}.`)
+        announcePolite(t.correct(nextStep + 1, seqRef.current.length))
       }
     } else {
       setRows(prev => {
@@ -171,9 +248,7 @@ export default function SecuenciasPage() {
       })
       goPhase('lost')
       audio.gameOver()
-      announceAssertive(
-        `¡La plataforma se rompe! La segura era la ${safe === 'left' ? 'izquierda' : 'derecha'}. Has caído.`
-      )
+      announceAssertive(t.fell(safe))
     }
   }
 
@@ -190,9 +265,9 @@ export default function SecuenciasPage() {
   })
 
   async function handleSaveScore() {
-    const result = await saveScore('secuencias', score)
+    const result = await saveScore('secuencias', score, lang)
     if (result?.error) { setSaveError(result.error); announceAssertive(result.error) }
-    else { setSaved(true); announcePolite('Puntuación guardada.') }
+    else { setSaved(true); announcePolite(t.scoreSaved) }
   }
 
   // ── Cell helpers ─────────────────────────────────────────────────────────────
@@ -215,19 +290,18 @@ export default function SecuenciasPage() {
 
   if (phase === 'idle') {
     return (
-      <GameShell title="Secuencias" instructions={INSTRUCTIONS} score={0}>
+      <GameShell title={t.title} instructions={t.instructions} score={0}>
         <div className="text-center space-y-8">
           <div>
-            <h2 className="text-xl text-[#ffd700] mb-2">Secuencias</h2>
+            <h2 className="text-xl text-[#ffd700] mb-2">{t.title}</h2>
             <p className="text-[#888] text-sm max-w-xs mx-auto">
-              Escucha los tonos de cada plataforma de cristal: agudo = seguro, grave = peligroso.
-              Memoriza la secuencia y cruza el puente sin caer.
+              {t.intro}
             </p>
           </div>
           <div className="flex flex-col items-center gap-3">
             {(['facil', 'medio', 'dificil'] as Difficulty[]).map(d => (
               <Button key={d} size="lg" variant="secondary" onClick={() => startGame(d)}>
-                {DIFF_LABEL[d]} — {STEPS[d]} saltos
+                {t.levels[d]} — {STEPS[d]} {t.jumps}
               </Button>
             ))}
           </div>
@@ -239,26 +313,26 @@ export default function SecuenciasPage() {
   if (phase === 'won' || phase === 'lost') {
     const n = STEPS[difficulty]
     return (
-      <GameShell title="Secuencias" instructions={INSTRUCTIONS} score={score}>
+      <GameShell title={t.title} instructions={t.instructions} score={score}>
         <div className="text-center space-y-6">
           <h2 className="text-2xl" style={{ color: phase === 'won' ? '#22c55e' : '#ef4444' }}>
-            {phase === 'won' ? '¡Puente cruzado!' : '¡Has caído!'}
+            {phase === 'won' ? t.won : t.lost}
           </h2>
           <p className="text-[#888] text-sm">
             {phase === 'won'
-              ? `Completado en nivel ${DIFF_LABEL[difficulty]}.`
-              : `Llegaste hasta la fila ${step + 1} de ${n}.`}
+              ? t.completed(t.levels[difficulty])
+              : t.reached(step + 1, n)}
           </p>
-          <p className="text-3xl font-mono font-bold" aria-live="polite">Puntuación: {score}</p>
+          <p className="text-3xl font-mono font-bold" aria-live="polite">{t.finalScore}: {score}</p>
           {!saved ? (
             <>
-              <Button onClick={handleSaveScore}>Guardar puntuación</Button>
+              <Button onClick={handleSaveScore}>{t.save}</Button>
               {saveError && <p role="alert" className="text-[#ef4444] text-sm">{saveError}</p>}
             </>
           ) : (
-            <p role="status" className="text-[#22c55e]">Guardado.</p>
+            <p role="status" className="text-[#22c55e]">{t.saved}</p>
           )}
-          <Button variant="secondary" onClick={() => goPhase('idle')}>Jugar de nuevo</Button>
+          <Button variant="secondary" onClick={() => goPhase('idle')}>{t.again}</Button>
         </div>
       </GameShell>
     )
@@ -268,12 +342,12 @@ export default function SecuenciasPage() {
   const n = STEPS[difficulty]
   return (
     <GameShell
-      title="Secuencias"
-      instructions={INSTRUCTIONS}
+      title={t.title}
+      instructions={t.instructions}
       score={score}
       onReread={() => {
         if (phaseRef.current === 'playing')
-          announcePolite(`Fila ${stepRef.current + 1} de ${seqRef.current.length}. Usa las flechas izquierda y derecha.`)
+          announcePolite(t.state(stepRef.current + 1, seqRef.current.length))
       }}
     >
       <div className="flex flex-col items-center gap-4">
@@ -282,12 +356,12 @@ export default function SecuenciasPage() {
         <div className="h-6 text-center" aria-live="polite">
           {phase === 'preview' && (
             <p className="text-[#ffd700] text-sm">
-              {previewRow >= 0 ? `Escuchando fila ${previewRow + 1} de ${n}…` : 'Preparando…'}
+              {previewRow >= 0 ? t.listeningRow(previewRow + 1, n) : t.preparing}
             </p>
           )}
           {phase === 'playing' && (
             <p className="text-[#aaa] text-sm">
-              Fila <span className="text-[#ffd700] font-bold">{step + 1}</span> / {n} — {DIFF_LABEL[difficulty]}
+              {t.row} <span className="text-[#ffd700] font-bold">{step + 1}</span> / {n} — {t.levels[difficulty]}
             </p>
           )}
         </div>
@@ -297,7 +371,7 @@ export default function SecuenciasPage() {
           ref={boardRef}
           tabIndex={0}
           role="application"
-          aria-label="Puente de plataformas de cristal"
+          aria-label={t.board}
           className="max-h-[52vh] overflow-y-auto focus:outline-none"
         >
           <div className="flex flex-col gap-2">
@@ -316,7 +390,7 @@ export default function SecuenciasPage() {
                     onClick={() => isCurrent && handleJump('left')}
                     disabled={!isCurrent}
                     tabIndex={isCurrent ? 0 : -1}
-                    aria-label={`Fila ${i + 1} izquierda${row.left !== 'unknown' ? ': ' + (row.left === 'safe' ? 'segura' : 'peligrosa') : ''}`}
+                    aria-label={t.cell(i + 1, 'left', row.left)}
                   >
                     {cellIcon(row.left, 'left')}
                   </button>
@@ -325,7 +399,7 @@ export default function SecuenciasPage() {
                     onClick={() => isCurrent && handleJump('right')}
                     disabled={!isCurrent}
                     tabIndex={isCurrent ? 0 : -1}
-                    aria-label={`Fila ${i + 1} derecha${row.right !== 'unknown' ? ': ' + (row.right === 'safe' ? 'segura' : 'peligrosa') : ''}`}
+                    aria-label={t.cell(i + 1, 'right', row.right)}
                   >
                     {cellIcon(row.right, 'right')}
                   </button>
@@ -339,16 +413,16 @@ export default function SecuenciasPage() {
         {phase === 'playing' && (
           <div className="flex gap-4 mt-1">
             <Button size="lg" variant="secondary" onClick={() => handleJump('left')}>
-              ← Izquierda
+              ← {t.left}
             </Button>
             <Button size="lg" variant="secondary" onClick={() => handleJump('right')}>
-              Derecha →
+              {t.right} →
             </Button>
           </div>
         )}
 
         {phase === 'playing' && (
-          <p className="text-xs text-[#999]">← → o A/D para saltar</p>
+          <p className="text-xs text-[#999]">{t.hint}</p>
         )}
       </div>
     </GameShell>

@@ -110,6 +110,11 @@ export default async function Home() {
           Todos los juegos se controlan completamente con el teclado y son compatibles con lectores de pantalla como NVDA, JAWS y VoiceOver.
         </p>
 
+        <p lang="en" className="mb-8 text-base">
+          {/* <a> normal: la carga completa cambia el lang de <html>. */}
+          <a href="/en" hrefLang="en" className={LINK}>English: free audio games for blind players</a>
+        </p>
+
         <section aria-labelledby="antes-de-jugar" className="mb-10 p-5 rounded-lg border border-[#333] bg-[#111] text-base leading-relaxed">
           <h2 id="antes-de-jugar" className="text-xl font-bold mb-3">Antes de jugar</h2>
           <ul className="list-disc pl-6 space-y-2">

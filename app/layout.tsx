@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+import { headers } from 'next/headers'
 import { connection } from 'next/server'
 import './globals.css'
 import SkipLink from '@/components/accessibility/SkipLink'
@@ -22,10 +23,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // bloquearían.
   await connection()
 
+  // Idioma de la página: lo pone proxy.ts (inglés en las rutas de EN_PATHS).
+  const lang = (await headers()).get('x-lang') === 'en' ? 'en' : 'es'
+
   return (
-    <html lang="es" className="h-full">
+    <html lang={lang} className="h-full">
       <body className="min-h-full flex flex-col bg-[#0a0a0a] text-[#f0f0f0]">
-        <SkipLink />
+        <SkipLink lang={lang} />
         <Announcer />
         {children}
       </body>

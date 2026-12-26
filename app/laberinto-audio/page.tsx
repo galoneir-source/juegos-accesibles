@@ -6,6 +6,7 @@ import Button from '@/components/ui/Button'
 import { announceAssertive, announcePolite } from '@/lib/announce'
 import { audio } from '@/lib/audio'
 import { saveScore } from '@/app/actions/scores'
+import { useLang } from '@/lib/lang'
 import GameArea from '@/components/games/GameArea'
 
 // Cell walls: true = wall exists
@@ -15,7 +16,6 @@ type Phase = 'idle' | 'playing' | 'won' | 'lost'
 type Dir = 'n' | 'e' | 's' | 'w'
 
 interface Level {
-  name: string
   cols: number
   rows: number
   maxSteps: number
@@ -24,26 +24,102 @@ interface Level {
 }
 
 const LEVELS: Level[] = [
-  { name: 'Fácil',   cols: 7,  rows: 7,  maxSteps: 80,  baseScore: 500,  stepPenalty: 4 },
-  { name: 'Medio',   cols: 11, rows: 11, maxSteps: 200, baseScore: 1000, stepPenalty: 4 },
-  { name: 'Difícil', cols: 15, rows: 15, maxSteps: 400, baseScore: 2000, stepPenalty: 4 },
+  { cols: 7,  rows: 7,  maxSteps: 80,  baseScore: 500,  stepPenalty: 4 },
+  { cols: 11, rows: 11, maxSteps: 200, baseScore: 1000, stepPenalty: 4 },
+  { cols: 15, rows: 15, maxSteps: 400, baseScore: 2000, stepPenalty: 4 },
 ]
 
 const CANVAS_SIZE = 420
 
 const DIR_DELTA: Record<Dir, [number, number]> = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] }
 const DIR_OPP: Record<Dir, Dir> = { n: 's', s: 'n', e: 'w', w: 'e' }
-const DIR_NAME: Record<Dir, string> = { n: 'norte', e: 'este', s: 'sur', w: 'oeste' }
 
-const INSTRUCTIONS =
-  'Laberinto de Audio. Estás en la esquina superior izquierda. La salida está en la esquina inferior derecha. ' +
-  'Teclas de flecha o W A S D para moverte. ' +
-  'Barra espaciadora: brújula de audio, indica dirección y distancia a la salida. ' +
-  'R: releer posición actual y salidas disponibles. ' +
-  'H: repetir estas instrucciones. ' +
-  'La brújula suena más aguda cuando estás cerca de la salida. ' +
-  'El canal izquierdo o derecho indica si la salida está a tu izquierda o derecha. ' +
-  'Cada 5 segundos escucharás un pulso automático de la brújula.'
+// Textos en español y en inglés: el mismo juego se sirve en las dos rutas.
+const TEXT = {
+  es: {
+    title: 'Laberinto de Audio',
+    instructions:
+      'Laberinto de Audio. Estás en la esquina superior izquierda. La salida está en la esquina inferior derecha. ' +
+      'Teclas de flecha o W A S D para moverte. ' +
+      'Barra espaciadora: brújula de audio, indica dirección y distancia a la salida. ' +
+      'R: releer posición actual y salidas disponibles. ' +
+      'H: repetir estas instrucciones. ' +
+      'La brújula suena más aguda cuando estás cerca de la salida. ' +
+      'El canal izquierdo o derecho indica si la salida está a tu izquierda o derecha. ' +
+      'Cada 5 segundos escucharás un pulso automático de la brújula.',
+    levels: ['Fácil', 'Medio', 'Difícil'],
+    dirs: { n: 'norte', e: 'este', s: 'sur', w: 'oeste' },
+    exits: (list: string) => (list ? `Salidas: ${list}` : 'Sin salidas'),
+    position: (x: number, cols: number, y: number, rows: number, exits: string, dist: number) =>
+      `Columna ${x} de ${cols}, fila ${y} de ${rows}. ${exits}. ` +
+      (dist === 0 ? '¡Estás en la salida!' : `Distancia a la salida: ${dist}.`),
+    begin: (level: string, cols: number, rows: number, position: string, max: number) =>
+      `Laberinto ${level}, ${cols} por ${rows}. ${position} Máximo ${max} pasos. Pulsa H para instrucciones completas.`,
+    wall: (dir: string) => `Pared al ${dir}.`,
+    found: (steps: number, score: number) => `¡Salida encontrada! Pasos: ${steps}. Puntuación: ${score}.`,
+    outOfSteps: (steps: number) => `Pasos agotados. Fin del laberinto. Usaste ${steps} pasos.`,
+    compass: 'Brújula de audio.',
+    choose: 'Seleccionar dificultad',
+    option: (level: string, cols: number, rows: number, max: number) =>
+      `${level} — laberinto ${cols}×${rows}, máximo ${max} pasos`,
+    won: '¡Salida encontrada!',
+    lost: '¡Pasos agotados!',
+    finalScore: 'Puntuación',
+    used: (steps: number, max: number) => `Pasos usados: ${steps} de ${max}`,
+    failed: (max: number) => `Agotaste los ${max} pasos sin encontrar la salida.`,
+    again: 'Jugar de nuevo',
+    change: 'Cambiar dificultad',
+    level: 'Nivel',
+    remaining: 'Pasos restantes',
+    area: 'Laberinto de Audio, zona de juego. Flechas para moverte, Espacio para la brújula, R para releer la posición.',
+    hints: ['Flechas / WASD — moverse', 'Espacio — brújula', 'R — releer posición'],
+    save: 'Guardar puntuación',
+    saved: 'Guardado.',
+    scoreSaved: 'Puntuación guardada.',
+  },
+  en: {
+    title: 'Audio Maze',
+    instructions:
+      'Audio Maze. You start in the top left corner. The exit is in the bottom right corner. ' +
+      'Arrow keys or W A S D to move. ' +
+      'Space bar: audio compass, which tells you the direction and distance of the exit. ' +
+      'R: read your current position and the open directions. ' +
+      'H: repeat these instructions. ' +
+      'The compass gets higher in pitch as you get closer to the exit. ' +
+      'The left or right channel tells you whether the exit is to your left or right. ' +
+      'The compass also plays by itself every 5 seconds.',
+    levels: ['Easy', 'Medium', 'Hard'],
+    dirs: { n: 'north', e: 'east', s: 'south', w: 'west' },
+    exits: (list: string) => (list ? `Open: ${list}` : 'No way out'),
+    position: (x: number, cols: number, y: number, rows: number, exits: string, dist: number) =>
+      `Column ${x} of ${cols}, row ${y} of ${rows}. ${exits}. ` +
+      (dist === 0 ? 'You are at the exit!' : `Distance to the exit: ${dist}.`),
+    begin: (level: string, cols: number, rows: number, position: string, max: number) =>
+      `${level} maze, ${cols} by ${rows}. ${position} Maximum ${max} steps. Press H for full instructions.`,
+    wall: (dir: string) => `Wall to the ${dir}.`,
+    found: (steps: number, score: number) => `You found the exit! Steps: ${steps}. Score: ${score}.`,
+    outOfSteps: (steps: number) => `Out of steps. Game over. You used ${steps} steps.`,
+    compass: 'Audio compass.',
+    choose: 'Choose a difficulty',
+    option: (level: string, cols: number, rows: number, max: number) =>
+      `${level} — ${cols}×${rows} maze, maximum ${max} steps`,
+    won: 'You found the exit!',
+    lost: 'Out of steps!',
+    finalScore: 'Score',
+    used: (steps: number, max: number) => `Steps used: ${steps} of ${max}`,
+    failed: (max: number) => `You used all ${max} steps without finding the exit.`,
+    again: 'Play again',
+    change: 'Change difficulty',
+    level: 'Level',
+    remaining: 'Steps left',
+    area: 'Audio Maze, game area. Arrow keys to move, Space for the compass, R to read your position.',
+    hints: ['Arrows / WASD — move', 'Space — compass', 'R — read position'],
+    save: 'Save score',
+    saved: 'Saved.',
+    scoreSaved: 'Score saved.',
+  },
+}
+type Text = (typeof TEXT)['es']
 
 // ─── Maze generation ──────────────────────────────────────────────────────────
 
@@ -148,18 +224,18 @@ interface GameState {
   phase: Phase
 }
 
-function getExitList(cell: Cell): string {
-  const exits = (['n', 'e', 's', 'w'] as Dir[]).filter(d => !cell[d]).map(d => DIR_NAME[d])
-  return exits.length ? 'Salidas: ' + exits.join(', ') : 'Sin salidas'
+function getExitList(cell: Cell, t: Text): string {
+  return t.exits((['n', 'e', 's', 'w'] as Dir[]).filter(d => !cell[d]).map(d => t.dirs[d]).join(', '))
 }
 
-function posDesc(x: number, y: number, g: Grid, lv: Level): string {
+function posDesc(x: number, y: number, g: Grid, lv: Level, t: Text): string {
   const dist = Math.abs(x - (lv.cols - 1)) + Math.abs(y - (lv.rows - 1))
-  const distTxt = dist === 0 ? '¡Estás en la salida!' : `Distancia a la salida: ${dist}.`
-  return `Columna ${x + 1} de ${lv.cols}, fila ${y + 1} de ${lv.rows}. ${getExitList(g[y][x])}. ${distTxt}`
+  return t.position(x + 1, lv.cols, y + 1, lv.rows, getExitList(g[y][x], t), dist)
 }
 
 export default function LaberintoAudioPage() {
+  const lang = useLang()
+  const t = TEXT[lang]
   const [phase, setPhase]     = useState<Phase>('idle')
   const [levelIdx, setLevelIdx] = useState(0)
   const [grid, setGrid]       = useState<Grid | null>(null)
@@ -201,11 +277,7 @@ export default function LaberintoAudioPage() {
     setLevelIdx(lIdx)
     setPhase('playing')
     audio.start()
-    announcePolite(
-      `Laberinto ${lv.name}, ${lv.cols} por ${lv.rows}. ` +
-      posDesc(0, 0, newGrid, lv) +
-      ` Máximo ${lv.maxSteps} pasos. Pulsa H para instrucciones completas.`
-    )
+    announcePolite(t.begin(t.levels[lIdx], lv.cols, lv.rows, posDesc(0, 0, newGrid, lv, t), lv.maxSteps))
   }
 
   const handleMove = useCallback((dir: Dir) => {
@@ -217,7 +289,7 @@ export default function LaberintoAudioPage() {
 
     if (cell[dir]) {
       audio.wall()
-      announceAssertive(`Pared al ${DIR_NAME[dir]}.`)
+      announceAssertive(t.wall(t.dirs[dir]))
       return
     }
 
@@ -233,21 +305,21 @@ export default function LaberintoAudioPage() {
       setScore(finalScore)
       setPhase('won')
       audio.correct()
-      announceAssertive(`¡Salida encontrada! Pasos: ${ns}. Puntuación: ${finalScore}.`)
+      announceAssertive(t.found(ns, finalScore))
       return
     }
 
     if (ns >= lv.maxSteps) {
       setPhase('lost')
       audio.gameOver()
-      announceAssertive(`Pasos agotados. Fin del laberinto. Usaste ${ns} pasos.`)
+      announceAssertive(t.outOfSteps(ns))
       return
     }
 
-    announcePolite(posDesc(np.x, np.y, g, lv))
+    announcePolite(posDesc(np.x, np.y, g, lv, t))
     const { pan, freq } = calcCompass(np.x, np.y, lv)
     audio.compass(pan, freq, 0.28)
-  }, [])
+  }, [t])
 
   // ── Keyboard handler ──────────────────────────────────────────────────────
 
@@ -269,18 +341,18 @@ export default function LaberintoAudioPage() {
           {
             const { pan, freq } = calcCompass(p.x, p.y, lv)
             audio.compass(pan, freq)
-            announcePolite('Brújula de audio.')
+            announcePolite(t.compass)
           }
           break
         case 'r': case 'R':
-          if (g) announcePolite(posDesc(p.x, p.y, g, lv))
+          if (g) announcePolite(posDesc(p.x, p.y, g, lv, t))
           break
       }
     }
 
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [phase, handleMove])
+  }, [phase, handleMove, t])
 
   // ── Periodic compass pulse ────────────────────────────────────────────────
 
@@ -301,13 +373,13 @@ export default function LaberintoAudioPage() {
   // ── Score save ────────────────────────────────────────────────────────────
 
   async function handleSave() {
-    const result = await saveScore('laberinto', score)
+    const result = await saveScore('laberinto', score, lang)
     if (result?.error) {
       setSaveError(result.error)
       announceAssertive(result.error)
     } else {
       setSaved(true)
-      announcePolite('Puntuación guardada.')
+      announcePolite(t.scoreSaved)
     }
   }
 
@@ -317,14 +389,14 @@ export default function LaberintoAudioPage() {
 
   if (phase === 'idle') {
     return (
-      <GameShell title="Laberinto de Audio" instructions={INSTRUCTIONS} score={0}>
+      <GameShell title={t.title} instructions={t.instructions} score={0}>
         <div className="space-y-6">
-          <h2 className="text-xl text-[#ffd700]">Laberinto de Audio</h2>
-          <p className="text-[#888] text-sm leading-relaxed">{INSTRUCTIONS}</p>
-          <div className="space-y-3" role="group" aria-label="Seleccionar dificultad">
+          <h2 className="text-xl text-[#ffd700]">{t.title}</h2>
+          <p className="text-[#888] text-sm leading-relaxed">{t.instructions}</p>
+          <div className="space-y-3" role="group" aria-label={t.choose}>
             {LEVELS.map((l, i) => (
               <Button key={i} size="lg" onClick={() => startGame(i)} className="w-full text-left">
-                {l.name} — laberinto {l.cols}×{l.rows}, máximo {l.maxSteps} pasos
+                {t.option(t.levels[i], l.cols, l.rows, l.maxSteps)}
               </Button>
             ))}
           </div>
@@ -335,44 +407,44 @@ export default function LaberintoAudioPage() {
 
   if (phase === 'won' || phase === 'lost') {
     return (
-      <GameShell title="Laberinto de Audio" instructions={INSTRUCTIONS} score={score}>
+      <GameShell title={t.title} instructions={t.instructions} score={score}>
         <div className="text-center space-y-6">
           <h2
             className="text-2xl font-bold"
             style={{ color: phase === 'won' ? '#22c55e' : '#ef4444' }}
           >
-            {phase === 'won' ? '¡Salida encontrada!' : '¡Pasos agotados!'}
+            {phase === 'won' ? t.won : t.lost}
           </h2>
 
           {phase === 'won' && (
             <>
               <p className="text-3xl font-mono font-bold" aria-live="polite">
-                Puntuación: {score}
+                {t.finalScore}: {score}
               </p>
-              <p className="text-[#888]">Pasos usados: {steps} de {lv.maxSteps}</p>
+              <p className="text-[#888]">{t.used(steps, lv.maxSteps)}</p>
               {!saved ? (
                 <>
-                  <Button onClick={handleSave}>Guardar puntuación</Button>
+                  <Button onClick={handleSave}>{t.save}</Button>
                   {saveError && <p role="alert" className="text-[#ef4444] text-sm">{saveError}</p>}
                 </>
               ) : (
-                <p role="status" className="text-[#22c55e]">Guardado.</p>
+                <p role="status" className="text-[#22c55e]">{t.saved}</p>
               )}
             </>
           )}
 
           {phase === 'lost' && (
             <p className="text-[#888]">
-              Agotaste los {lv.maxSteps} pasos sin encontrar la salida.
+              {t.failed(lv.maxSteps)}
             </p>
           )}
 
           <div className="flex flex-col gap-3 items-center">
             <Button onClick={() => startGame(levelIdx)}>
-              Jugar de nuevo ({lv.name})
+              {t.again} ({t.levels[levelIdx]})
             </Button>
             <Button variant="secondary" onClick={() => setPhase('idle')}>
-              Cambiar dificultad
+              {t.change}
             </Button>
           </div>
         </div>
@@ -381,14 +453,14 @@ export default function LaberintoAudioPage() {
   }
 
   return (
-    <GameShell title="Laberinto de Audio" instructions={INSTRUCTIONS} score={score}>
+    <GameShell title={t.title} instructions={t.instructions} score={score}>
       <div className="space-y-4">
         <div className="flex justify-between text-sm text-[#888]" aria-live="polite">
-          <span>Nivel: <strong className="text-white">{lv.name}</strong></span>
-          <span>Pasos restantes: <strong className="text-white">{lv.maxSteps - steps}</strong></span>
+          <span>{t.level}: <strong className="text-white">{t.levels[levelIdx]}</strong></span>
+          <span>{t.remaining}: <strong className="text-white">{lv.maxSteps - steps}</strong></span>
         </div>
 
-        <GameArea label="Laberinto de Audio, zona de juego. Flechas para moverte, Espacio para la brújula, R para releer la posición." className="space-y-3">
+        <GameArea label={t.area} className="space-y-3">
           <canvas
             ref={canvasRef}
             width={CANVAS_SIZE}
@@ -398,7 +470,7 @@ export default function LaberintoAudioPage() {
           />
 
           <p className="text-xs text-[#999] text-center">
-            Flechas / WASD — moverse &nbsp;|&nbsp; Espacio — brújula &nbsp;|&nbsp; R — releer posición
+            {t.hints.join('\u00a0 | \u00a0')}
           </p>
         </GameArea>
       </div>
