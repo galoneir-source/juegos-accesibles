@@ -70,7 +70,7 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
   // ── Juegos de audio ────────────────────────────────────────────────────────
   'memory-sonidos': {
     como: 'Un juego de memoria auditiva en el que no hay nada que ver: el juego toca una secuencia de tonos y tú la repites en el mismo orden. Cada uno de los 8 botones tiene su nota, así que con un poco de práctica reconoces cada tono por el oído.',
-    controles: 'Teclas del 1 al 8 (o los botones numerados) para tocar cada tono. R relee el nivel y la puntuación, y H repite las instrucciones.',
+    controles: 'Teclas del 1 al 8 (o los botones numerados) para tocar cada tono. R relee el nivel y la puntuación, y H repite las instrucciones. En la pantalla de inicio puedes desmarcar «Anunciar cada tono» para que el lector de pantalla calle mientras suena la secuencia.',
     progreso: 'Cada ronda añade un tono más a la secuencia, hasta 8. Un error termina la partida.',
   },
   'laberinto-audio': {
@@ -85,7 +85,7 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
   },
   'secuencias': {
     como: 'Tienes que cruzar un puente de plataformas de cristal. Antes de saltar escuchas los tonos de cada fila: un tono agudo es una plataforma segura y uno grave, una plataforma que se rompe. Se juega con la memoria auditiva: primero escuchas, luego saltas.',
-    controles: 'Flecha izquierda o A y flecha derecha o D para saltar a la plataforma de ese lado.',
+    controles: 'Flecha izquierda o A y flecha derecha o D para saltar a la plataforma de ese lado. En la pantalla de inicio puedes desmarcar «Anunciar cada tono» para que el lector de pantalla calle mientras suena la secuencia.',
     progreso: 'Tres dificultades según la longitud del puente: 5 saltos en Fácil, 8 en Medio y 12 en Difícil.',
   },
 

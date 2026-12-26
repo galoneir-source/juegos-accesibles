@@ -16,6 +16,7 @@ export const NEWS: Entry[] = [
     items: [
       // <a> normal: la carga completa cambia el lang de <html>.
       <>Los cuatro juegos de audio se pueden jugar también <a key="en" href="/en" hrefLang="en" className={LINK}>en inglés</a>.</>,
+      <>En <Link key="m" href="/memory-sonidos" className={LINK}>Memory de Sonidos</Link> y <Link key="s" href="/secuencias" className={LINK}>Secuencias</Link> puedes hacer que el lector de pantalla calle mientras suenan los tonos.</>,
     ],
   },
   {

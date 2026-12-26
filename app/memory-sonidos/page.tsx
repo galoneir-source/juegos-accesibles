@@ -7,6 +7,8 @@ import { announceAssertive, announcePolite } from '@/lib/announce'
 import { audio } from '@/lib/audio'
 import { saveScore } from '@/app/actions/scores'
 import { useLang } from '@/lib/lang'
+import ToneAnnounceOption from '@/components/games/ToneAnnounceOption'
+import { getAnnounceTones } from '@/lib/tone-announce'
 import GameArea from '@/components/games/GameArea'
 
 const INITIAL_LENGTH = 3
@@ -97,12 +99,14 @@ export default function MemorySonidosPage() {
 
   async function playSequence(seq: number[]) {
     setPhase('playing')
+    // Sin anuncios, un poco más de margen para que el aviso acabe antes del primer tono.
+    const announceTones = getAnnounceTones()
     announcePolite(t.listen)
     for (let i = 0; i < seq.length; i++) {
-      await new Promise(r => setTimeout(r, i === 0 ? 800 : 700))
+      await new Promise(r => setTimeout(r, i > 0 ? 700 : announceTones ? 800 : 1500))
       setActiveBtn(seq[i])
       audio.memoryTone(seq[i])
-      announcePolite(`${t.notes[seq[i]]}.`)
+      if (announceTones) announcePolite(`${t.notes[seq[i]]}.`)
       await new Promise(r => setTimeout(r, 500))
       setActiveBtn(null)
     }
@@ -195,6 +199,7 @@ export default function MemorySonidosPage() {
           <h2 className="text-xl text-[#ffd700]">{t.title}</h2>
           <p className="text-[#888]">{t.instructions}</p>
           <Button size="lg" onClick={startGame}>{t.start}</Button>
+          <ToneAnnounceOption />
         </div>
       </GameShell>
     )
@@ -220,6 +225,7 @@ export default function MemorySonidosPage() {
             <p role="status" className="text-[#22c55e]">{t.saved}</p>
           )}
           <Button variant="secondary" onClick={startGame}>{t.again}</Button>
+          <ToneAnnounceOption />
         </div>
       </GameShell>
     )
