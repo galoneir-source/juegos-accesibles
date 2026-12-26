@@ -39,7 +39,7 @@
     "typescript": "^5"
   },
   "overrides": {
-    "mysql2": "^3.24.5",
+    "mysql2": "^3.27.0",
     "deepmerge-ts": "^8.0.2"
   }
 }
