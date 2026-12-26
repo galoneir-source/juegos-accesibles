@@ -101,23 +101,6 @@ const TEXT = {
   },
 }
 
-function playTone(hz: number, dur = 0.35) {
-  try {
-    const ctx = new (window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext!)()
-    const osc  = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.connect(gain)
-    gain.connect(ctx.destination)
-    osc.type = 'sine'
-    osc.frequency.value = hz
-    gain.gain.setValueAtTime(0.4, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur)
-    osc.start()
-    osc.stop(ctx.currentTime + dur + 0.05)
-    osc.onended = () => ctx.close()
-  } catch {}
-}
-
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
 
 export default function SecuenciasPage() {
@@ -188,9 +171,9 @@ export default function SecuenciasPage() {
         return next
       })
       if (getAnnounceTones()) announcePolite(t.previewRow(i + 1, safeLeft))
-      playTone(safeLeft ? 880 : 220)
+      audio.bridgeTone(safeLeft)
       await wait(550)
-      playTone(safeLeft ? 220 : 880)
+      audio.bridgeTone(!safeLeft)
       await wait(750)
 
       // Reset to unknown before moving on

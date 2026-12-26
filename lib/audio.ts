@@ -113,6 +113,10 @@ export const audio = {
     const freqs = [262, 294, 330, 349, 392, 440, 494, 523]
     playTone(freqs[index % 8], 0.4, 'sine', 0.4)
   },
+  // Secuencias: plataforma segura (agudo) o peligrosa (grave)
+  bridgeTone(safe: boolean) {
+    playTone(safe ? 880 : 220, 0.35, 'sine', 0.4)
+  },
   // Maze: soft footstep
   step() {
     playTone(380, 0.05, 'sine', 0.12)
