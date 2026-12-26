@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { CATEGORIES, GAME_SLUGS } from '@/lib/games'
+import { EN_PATHS } from '@/lib/games-en'
 
 const BASE_URL = 'https://juegos.dvillalon.com'
 
@@ -39,5 +40,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // proxy.ts, redirige a /login sin ella) — no va en el sitemap público.
     ...categoryEntries,
     ...gameEntries,
+    ...EN_PATHS.map((path) => ({
+      url: `${BASE_URL}${path}`,
+      changeFrequency: 'monthly' as const,
+      priority: 0.7,
+    })),
   ]
 }

@@ -31,6 +31,7 @@ const RIGHT: TouchKey = { key: 'ArrowRight', label: 'Derecha' }
 const DPAD = (label = 'Moverse'): TouchGroup => ({ label, layout: 'dpad', keys: [UP, LEFT, RIGHT, DOWN] })
 
 const HELP_H: TouchKey = { key: 'h', label: 'Instrucciones' }
+const HELP_EN: TouchKey = { key: 'h', label: 'Instructions' }
 const HELP_I: TouchKey = { key: 'i', label: 'Instrucciones' }
 const STATE_R: TouchKey = { key: 'r', label: 'Releer estado' }
 
@@ -292,5 +293,42 @@ export const TOUCH_CONTROLS: Record<string, TouchGroup[]> = {
       ],
     },
     { label: 'Ayuda', keys: [{ key: 'i', label: 'Estado' }] },
+  ],
+
+  // ── En inglés (lib/games-en.ts) ────────────────────────────────────────────
+  'en/audio-maze': [
+    {
+      label: 'Move',
+      layout: 'dpad',
+      keys: [
+        { key: 'ArrowUp', label: 'Up' },
+        { key: 'ArrowLeft', label: 'Left' },
+        { key: 'ArrowRight', label: 'Right' },
+        { key: 'ArrowDown', label: 'Down' },
+      ],
+    },
+    { label: 'Help', keys: [{ key: ' ', label: 'Compass' }, { key: 'r', label: 'Position and exits' }, HELP_EN] },
+  ],
+
+  'en/audio-pong': [
+    {
+      label: 'Paddle',
+      keys: [
+        { key: 'ArrowUp', label: 'Up', hold: true },
+        { key: 'ArrowDown', label: 'Down', hold: true },
+      ],
+    },
+    { label: 'Help', keys: [{ key: ' ', label: 'Hear ball' }, { key: 'r', label: 'Score' }, HELP_EN] },
+  ],
+
+  'en/glass-bridge': [
+    {
+      label: 'Jump',
+      keys: [
+        { key: 'ArrowLeft', label: 'Jump left' },
+        { key: 'ArrowRight', label: 'Jump right' },
+      ],
+    },
+    { label: 'Help', keys: [{ key: 'r', label: 'Read status' }, HELP_EN] },
   ],
 }

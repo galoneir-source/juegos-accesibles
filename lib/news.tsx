@@ -11,6 +11,14 @@ type Entry = { date: string; label: string; newGame?: (typeof GAMES)[number]['id
 
 export const NEWS: Entry[] = [
   {
+    date: '2026-12-26',
+    label: '26 de diciembre de 2026',
+    items: [
+      // <a> normal: la carga completa cambia el lang de <html>.
+      <>Los cuatro juegos de audio se pueden jugar también <a key="en" href="/en" hrefLang="en" className={LINK}>en inglés</a>.</>,
+    ],
+  },
+  {
     date: '2026-12-18',
     label: '18 de diciembre de 2026',
     items: [

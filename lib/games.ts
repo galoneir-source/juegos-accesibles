@@ -177,7 +177,7 @@ export const OG_IMAGE = {
   alt: 'Juegos Accesibles — más de 50 juegos gratis para personas ciegas',
 }
 
-type OgImage = typeof OG_IMAGE
+export type OgImage = typeof OG_IMAGE
 
 // Imagen propia de una página de juego o de categoría, generada en el build
 // por app/og/[image]/route.tsx a partir de este catálogo.
@@ -224,7 +224,8 @@ const MAX_TITLE = 65
 // Metadatos SEO de la página de un juego (title, description, canonical y
 // Open Graph propios). Las páginas de juego son componentes cliente y no pueden
 // exportar metadata, así que cada carpeta tiene un layout.tsx mínimo que llama a esto.
-export function gameMetadata(slug: string): Metadata {
+// `alternates`: la versión en inglés, si la tiene (ver englishAlternates en lib/games-en.ts).
+export function gameMetadata(slug: string, alternates?: Record<string, string>): Metadata {
   const game = gameBySlug(slug)
   const title = `${game.label} accesible para ciegos`
   // Con el sufijo del sitio (plantilla de app/layout.tsx) los nombres largos
@@ -235,7 +236,7 @@ export function gameMetadata(slug: string): Metadata {
   return {
     title: tooLong ? { absolute: title } : title,
     description,
-    alternates: { canonical: game.href },
+    alternates: { canonical: game.href, languages: alternates },
     ...socialMetadata(tooLong ? title : fullTitle, description, game.href, gameOgImage(game)),
   }
 }

@@ -6,6 +6,7 @@ import Button from '@/components/ui/Button'
 import { announceAssertive, announcePolite } from '@/lib/announce'
 import { audio } from '@/lib/audio'
 import { saveScore } from '@/app/actions/scores'
+import { useLang } from '@/lib/lang'
 import GameArea from '@/components/games/GameArea'
 
 type Phase = 'idle' | 'playing' | 'won' | 'lost'
@@ -23,28 +24,97 @@ const PING_APPROACHING = 210
 const PING_AWAY = 480
 
 interface Level {
-  name: string
   ballSpeed: number
   aiLerp: number   // lerp factor per frame: low = slow reaction, high = sharp tracking
   baseScore: number
 }
 
 const LEVELS: Level[] = [
-  { name: 'Fácil',   ballSpeed: 3.5, aiLerp: 0.025, baseScore: 100 },
-  { name: 'Medio',   ballSpeed: 5.0, aiLerp: 0.06,  baseScore: 200 },
-  { name: 'Difícil', ballSpeed: 7.0, aiLerp: 0.12,  baseScore: 400 },
+  { ballSpeed: 3.5, aiLerp: 0.025, baseScore: 100 },
+  { ballSpeed: 5.0, aiLerp: 0.06,  baseScore: 200 },
+  { ballSpeed: 7.0, aiLerp: 0.12,  baseScore: 400 },
 ]
 
-const INSTRUCTIONS =
-  'Pong de Audio. Controla la paleta izquierda con las flechas arriba y abajo, o las teclas W y S. ' +
-  'Escucha el sonido de la pelota: el canal izquierdo o derecho indica su posición horizontal, ' +
-  'y el tono agudo o grave indica si está arriba o abajo en la pantalla. ' +
-  'Cuando la pelota se acerca a tu paleta, el ping suena con más frecuencia. ' +
-  `Marca ${WIN_SCORE} puntos antes que el rival para ganar. ` +
-  'Barra espaciadora: escuchar posición de la pelota ahora mismo. ' +
-  'H: repetir estas instrucciones.'
+// Textos en español y en inglés: el mismo juego se sirve en las dos rutas.
+const TEXT = {
+  es: {
+    title: 'Pong de Audio',
+    instructions:
+      'Pong de Audio. Controla la paleta izquierda con las flechas arriba y abajo, o las teclas W y S. ' +
+      'Escucha el sonido de la pelota: el canal izquierdo o derecho indica su posición horizontal, ' +
+      'y el tono agudo o grave indica si está arriba o abajo en la pantalla. ' +
+      'Cuando la pelota se acerca a tu paleta, el ping suena con más frecuencia. ' +
+      `Marca ${WIN_SCORE} puntos antes que el rival para ganar. ` +
+      'Barra espaciadora: escuchar posición de la pelota ahora mismo. ' +
+      'H: repetir estas instrucciones.',
+    levels: ['Fácil', 'Medio', 'Difícil'],
+    begin: (level: string) => `Pong ${level}. Marca ${WIN_SCORE} puntos para ganar. La pelota viene hacia ti.`,
+    lostMsg: (you: number, rival: number) => `Fin del juego. Has perdido. Resultado final: tú ${you}, rival ${rival}.`,
+    wonMsg: (you: number, rival: number, pts: number) =>
+      `¡Has ganado! Resultado: tú ${you}, rival ${rival}. Puntuación: ${pts}.`,
+    rivalPoint: (you: number, rival: number) => `Punto para el rival. ${you} – ${rival}.`,
+    yourPoint: (you: number, rival: number) => `¡Punto tuyo! ${you} – ${rival}.`,
+    state: (you: number, rival: number, coming: boolean) =>
+      `Tú ${you}, rival ${rival}. Pelota ${coming ? 'viene hacia ti' : 'va hacia el rival'}.`,
+    choose: 'Seleccionar dificultad',
+    won: '¡Has ganado!',
+    lost: '¡Has perdido!',
+    result: 'Resultado:',
+    finalScore: 'Puntuación',
+    again: 'Jugar de nuevo',
+    change: 'Cambiar dificultad',
+    board: (you: number, rival: number) => `Marcador: tú ${you}, rival ${rival}`,
+    you: 'Tú',
+    rival: 'Rival',
+    goal: 'meta',
+    area: 'Pong de Audio, zona de juego. Flechas arriba y abajo para mover la paleta, Espacio para escuchar la pelota, R para el estado, H para las instrucciones.',
+    hints: ['↑↓ / W S — mover paleta', 'Espacio — escuchar pelota', 'R — leer estado', 'H — instrucciones'],
+    save: 'Guardar puntuación',
+    saved: 'Guardado.',
+    scoreSaved: 'Puntuación guardada.',
+  },
+  en: {
+    title: 'Audio Pong',
+    instructions:
+      'Audio Pong. Move the left paddle with the Up and Down arrows, or with W and S. ' +
+      'Listen to the ball: the left or right channel tells you its horizontal position, ' +
+      'and a high or low pitch tells you whether it is near the top or the bottom of the screen. ' +
+      'When the ball is coming towards your paddle, it pings more often. ' +
+      `Score ${WIN_SCORE} points before your opponent to win. ` +
+      'Space bar: hear where the ball is right now. ' +
+      'R: read the score. ' +
+      'H: repeat these instructions.',
+    levels: ['Easy', 'Medium', 'Hard'],
+    begin: (level: string) => `Pong, ${level}. Score ${WIN_SCORE} points to win. The ball is coming towards you.`,
+    lostMsg: (you: number, rival: number) => `Game over. You lose. Final score: you ${you}, opponent ${rival}.`,
+    wonMsg: (you: number, rival: number, pts: number) =>
+      `You win! Final score: you ${you}, opponent ${rival}. Points: ${pts}.`,
+    rivalPoint: (you: number, rival: number) => `Point to your opponent. ${you} – ${rival}.`,
+    yourPoint: (you: number, rival: number) => `Your point! ${you} – ${rival}.`,
+    state: (you: number, rival: number, coming: boolean) =>
+      `You ${you}, opponent ${rival}. The ball is ${coming ? 'coming towards you' : 'going towards your opponent'}.`,
+    choose: 'Choose a difficulty',
+    won: 'You win!',
+    lost: 'You lose!',
+    result: 'Final score:',
+    finalScore: 'Points',
+    again: 'Play again',
+    change: 'Change difficulty',
+    board: (you: number, rival: number) => `Score: you ${you}, opponent ${rival}`,
+    you: 'You',
+    rival: 'Opponent',
+    goal: 'first to',
+    area: 'Audio Pong, game area. Up and Down arrows to move the paddle, Space to hear the ball, R for status, H for instructions.',
+    hints: ['↑↓ / W S — move paddle', 'Space — hear ball', 'R — read status', 'H — instructions'],
+    save: 'Save score',
+    saved: 'Saved.',
+    scoreSaved: 'Score saved.',
+  },
+}
 
 export default function PongAudioPage() {
+  const lang = useLang()
+  const t = TEXT[lang]
   const [phase, setPhase] = useState<Phase>('idle')
   const [levelIdx, setLevelIdx] = useState(0)
   const [playerScore, setPlayerScore] = useState(0)
@@ -124,8 +194,8 @@ export default function PongAudioPage() {
     if (keysRef.current.up || keysRef.current.down) {
       const now = performance.now()
       if (now - lastPaddlePingRef.current >= 80) {
-        const t = (playerYRef.current - PADDLE_H / 2) / (H - PADDLE_H) // 0 = arriba, 1 = abajo
-        const freq = 800 - t * 600  // 800 Hz (arriba) → 200 Hz (abajo)
+        const height = (playerYRef.current - PADDLE_H / 2) / (H - PADDLE_H) // 0 = arriba, 1 = abajo
+        const freq = 800 - height * 600  // 800 Hz (arriba) → 200 Hz (abajo)
         audio.pongPaddlePos(freq)
         lastPaddlePingRef.current = now
       }
@@ -184,11 +254,11 @@ export default function PongAudioPage() {
       if (ns >= WIN_SCORE) {
         syncPhase('lost')
         audio.gameOver()
-        announceAssertive(`Fin del juego. Has perdido. Resultado final: tú ${playerScoreRef.current}, rival ${ns}.`)
+        announceAssertive(t.lostMsg(playerScoreRef.current, ns))
         return
       }
       audio.incorrect()
-      announceAssertive(`Punto para el rival. ${playerScoreRef.current} – ${ns}.`)
+      announceAssertive(t.rivalPoint(playerScoreRef.current, ns))
       resetBall(false)
     } else if (ball.x - BALL_R > W) {
       // Player scores
@@ -200,11 +270,11 @@ export default function PongAudioPage() {
         setFinalScore(pts)
         syncPhase('won')
         audio.correct()
-        announceAssertive(`¡Has ganado! Resultado: tú ${ns}, rival ${aiScoreRef.current}. Puntuación: ${pts}.`)
+        announceAssertive(t.wonMsg(ns, aiScoreRef.current, pts))
         return
       }
       audio.correct()
-      announceAssertive(`¡Punto tuyo! ${ns} – ${aiScoreRef.current}.`)
+      announceAssertive(t.yourPoint(ns, aiScoreRef.current))
       resetBall(true)
     }
 
@@ -261,7 +331,7 @@ export default function PongAudioPage() {
     }
 
     rafRef.current = requestAnimationFrame(tickRef.current)
-  }, [syncPhase])
+  }, [syncPhase, t])
 
   useEffect(() => { tickRef.current = tick }, [tick])
 
@@ -300,7 +370,7 @@ export default function PongAudioPage() {
     // startGame solo se ejecuta desde onClick, nunca durante el render.
     // eslint-disable-next-line react-hooks/purity
     lastPingRef.current = performance.now()
-    announcePolite(`Pong ${lv.name}. Marca ${WIN_SCORE} puntos para ganar. La pelota viene hacia ti.`)
+    announcePolite(t.begin(t.levels[lIdx]))
     rafRef.current = requestAnimationFrame(tick)
   }
 
@@ -342,15 +412,12 @@ export default function PongAudioPage() {
         case 'h':
         case 'H':
           if (!down) break
-          announcePolite(INSTRUCTIONS)
+          announcePolite(t.instructions)
           break
         case 'r':
         case 'R':
           if (!down) break
-          announcePolite(
-            `Tú ${playerScoreRef.current}, rival ${aiScoreRef.current}. ` +
-            `Pelota ${ballRef.current.vx < 0 ? 'viene hacia ti' : 'va hacia el rival'}.`
-          )
+          announcePolite(t.state(playerScoreRef.current, aiScoreRef.current, ballRef.current.vx < 0))
           break
       }
     }
@@ -361,32 +428,30 @@ export default function PongAudioPage() {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKey)
     }
-  }, [phase])
+  }, [phase, t])
 
   async function handleSave() {
-    const result = await saveScore('pong', finalScore)
+    const result = await saveScore('pong', finalScore, lang)
     if (result?.error) {
       setSaveError(result.error)
       announceAssertive(result.error)
     } else {
       setSaved(true)
-      announcePolite('Puntuación guardada.')
+      announcePolite(t.scoreSaved)
     }
   }
-
-  const lv = LEVELS[levelIdx]
 
   // ── Idle screen ───────────────────────────────────────────────────────────────
   if (phase === 'idle') {
     return (
-      <GameShell title="Pong de Audio" instructions={INSTRUCTIONS} score={0}>
+      <GameShell title={t.title} instructions={t.instructions} score={0}>
         <div className="space-y-6">
-          <h2 className="text-xl text-[#ffd700]">Pong de Audio</h2>
-          <p className="text-[#888] text-sm leading-relaxed">{INSTRUCTIONS}</p>
-          <div className="space-y-3" role="group" aria-label="Seleccionar dificultad">
-            {LEVELS.map((l, i) => (
+          <h2 className="text-xl text-[#ffd700]">{t.title}</h2>
+          <p className="text-[#888] text-sm leading-relaxed">{t.instructions}</p>
+          <div className="space-y-3" role="group" aria-label={t.choose}>
+            {LEVELS.map((_, i) => (
               <Button key={i} size="lg" onClick={() => startGame(i)} className="w-full text-left">
-                {l.name}
+                {t.levels[i]}
               </Button>
             ))}
           </div>
@@ -398,17 +463,17 @@ export default function PongAudioPage() {
   // ── End screen ────────────────────────────────────────────────────────────────
   if (phase === 'won' || phase === 'lost') {
     return (
-      <GameShell title="Pong de Audio" instructions={INSTRUCTIONS} score={finalScore}>
+      <GameShell title={t.title} instructions={t.instructions} score={finalScore}>
         <div className="text-center space-y-6">
           <h2
             className="text-2xl font-bold"
             style={{ color: phase === 'won' ? '#22c55e' : '#ef4444' }}
           >
-            {phase === 'won' ? '¡Has ganado!' : '¡Has perdido!'}
+            {phase === 'won' ? t.won : t.lost}
           </h2>
 
           <p className="text-xl font-mono" aria-live="polite">
-            Resultado:{' '}
+            {t.result}{' '}
             <span className="text-[#ffd700]">{playerScore}</span>
             {' – '}
             <span className="text-[#ef4444]">{aiScore}</span>
@@ -417,27 +482,27 @@ export default function PongAudioPage() {
           {phase === 'won' && (
             <>
               <p className="text-3xl font-mono font-bold" aria-live="polite">
-                Puntuación: {finalScore}
+                {t.finalScore}: {finalScore}
               </p>
               {!saved ? (
                 <>
-                  <Button onClick={handleSave}>Guardar puntuación</Button>
+                  <Button onClick={handleSave}>{t.save}</Button>
                   {saveError && (
                     <p role="alert" className="text-[#ef4444] text-sm">{saveError}</p>
                   )}
                 </>
               ) : (
-                <p role="status" className="text-[#22c55e]">Guardado.</p>
+                <p role="status" className="text-[#22c55e]">{t.saved}</p>
               )}
             </>
           )}
 
           <div className="flex flex-col gap-3 items-center">
             <Button onClick={() => startGame(levelIdx)}>
-              Jugar de nuevo ({lv.name})
+              {t.again} ({t.levels[levelIdx]})
             </Button>
             <Button variant="secondary" onClick={() => syncPhase('idle')}>
-              Cambiar dificultad
+              {t.change}
             </Button>
           </div>
         </div>
@@ -447,23 +512,23 @@ export default function PongAudioPage() {
 
   // ── Playing screen ────────────────────────────────────────────────────────────
   return (
-    <GameShell title="Pong de Audio" instructions={INSTRUCTIONS} score={0} disableKeyShortcuts>
+    <GameShell title={t.title} instructions={t.instructions} score={0} disableKeyShortcuts>
       <div className="space-y-4">
         <div
           className="flex justify-between text-lg font-mono"
           aria-live="polite"
         >
-          <span className="sr-only">Marcador: tú {playerScore}, rival {aiScore}</span>
+          <span className="sr-only">{t.board(playerScore, aiScore)}</span>
           <span className="text-[#ffd700]" aria-hidden="true">
-            Tú: <strong>{playerScore}</strong>
+            {t.you}: <strong>{playerScore}</strong>
           </span>
-          <span className="text-[#999] text-sm self-center" aria-hidden="true">— meta: {WIN_SCORE} —</span>
+          <span className="text-[#999] text-sm self-center" aria-hidden="true">— {t.goal}: {WIN_SCORE} —</span>
           <span className="text-[#ef4444]" aria-hidden="true">
-            Rival: <strong>{aiScore}</strong>
+            {t.rival}: <strong>{aiScore}</strong>
           </span>
         </div>
 
-        <GameArea label="Pong de Audio, zona de juego. Flechas arriba y abajo para mover la paleta, Espacio para escuchar la pelota, R para el estado, H para las instrucciones." className="space-y-3">
+        <GameArea label={t.area} className="space-y-3">
           <canvas
             ref={canvasRef}
             width={W}
@@ -473,7 +538,7 @@ export default function PongAudioPage() {
           />
 
           <p className="text-xs text-[#999] text-center">
-            ↑↓ / W S — mover paleta &nbsp;|&nbsp; Espacio — escuchar pelota &nbsp;|&nbsp; R — leer estado &nbsp;|&nbsp; H — instrucciones
+            {t.hints.join('\u00a0 | \u00a0')}
           </p>
         </GameArea>
       </div>

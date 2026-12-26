@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { useLang } from '@/lib/lang'
 
 // Zona de juego de los juegos que se controlan solo con el teclado.
 //
@@ -29,6 +30,7 @@ export default function GameArea({
   children: React.ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const leave = useLang() === 'en' ? 'Escape to leave the game area.' : 'Escape para salir de la zona de juego.'
 
   useEffect(() => {
     const area = ref.current
@@ -62,7 +64,7 @@ export default function GameArea({
       ref={ref}
       role="application"
       tabIndex={0}
-      aria-label={escapeLeaves ? `${label} Escape para salir de la zona de juego.` : label}
+      aria-label={escapeLeaves ? `${label} ${leave}` : label}
       onKeyDown={onKeyDown}
       className={`rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd700] focus-visible:ring-offset-4 focus-visible:ring-offset-black ${className}`}
     >
