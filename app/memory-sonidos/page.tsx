@@ -7,6 +7,7 @@ import { announceAssertive, announcePolite } from '@/lib/announce'
 import { audio } from '@/lib/audio'
 import { saveScore } from '@/app/actions/scores'
 import { useLang } from '@/lib/lang'
+import { mutedNotice } from '@/lib/muted-notice'
 import ToneAnnounceOption from '@/components/games/ToneAnnounceOption'
 import { getAnnounceTones } from '@/lib/tone-announce'
 import GameArea from '@/components/games/GameArea'
@@ -97,13 +98,14 @@ export default function MemorySonidosPage() {
     return Array.from({ length: len }, () => Math.floor(Math.random() * 8))
   }
 
-  async function playSequence(seq: number[]) {
+  async function playSequence(seq: number[], notice = '') {
     setPhase('playing')
     // Sin anuncios, un poco más de margen para que el aviso acabe antes del primer tono.
+    // En silencio, más: la primera nota no debe cortar `notice`.
     const announceTones = getAnnounceTones()
-    announcePolite(t.listen)
+    announcePolite(notice + t.listen)
     for (let i = 0; i < seq.length; i++) {
-      await new Promise(r => setTimeout(r, i > 0 ? 700 : announceTones ? 800 : 1500))
+      await new Promise(r => setTimeout(r, i > 0 ? 700 : notice ? 3500 : announceTones ? 800 : 1500))
       setActiveBtn(seq[i])
       audio.memoryTone(seq[i])
       if (announceTones) announcePolite(`${t.notes[seq[i]]}.`)
@@ -123,7 +125,7 @@ export default function MemorySonidosPage() {
     setScore(0)
     setSaved(false)
     setSaveError('')
-    playSequence(seq)
+    playSequence(seq, mutedNotice(lang))
   }
 
   function pressSound(idx: number) {
