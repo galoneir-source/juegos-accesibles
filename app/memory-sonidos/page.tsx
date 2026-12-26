@@ -151,6 +151,9 @@ export default function MemorySonidosPage() {
         const newSeq = [...sequence, Math.floor(Math.random() * 8)]
         setSequence(newSeq)
         setInputSeq([])
+        // Hasta que suene la secuencia no se aceptan notas: un fallo en esta pausa
+        // terminaba la partida y la ronda siguiente empezaba igualmente.
+        setPhase('waiting')
         announcePolite(t.nextLevel(pts, newLevel))
         setTimeout(() => playSequence(newSeq), 1500)
       }
