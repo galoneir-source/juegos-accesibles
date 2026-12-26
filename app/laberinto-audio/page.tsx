@@ -7,6 +7,7 @@ import { announceAssertive, announcePolite } from '@/lib/announce'
 import { audio } from '@/lib/audio'
 import { saveScore } from '@/app/actions/scores'
 import { useLang } from '@/lib/lang'
+import { mutedNotice } from '@/lib/muted-notice'
 import GameArea from '@/components/games/GameArea'
 
 // Cell walls: true = wall exists
@@ -277,7 +278,7 @@ export default function LaberintoAudioPage() {
     setLevelIdx(lIdx)
     setPhase('playing')
     audio.start()
-    announcePolite(t.begin(t.levels[lIdx], lv.cols, lv.rows, posDesc(0, 0, newGrid, lv, t), lv.maxSteps))
+    announcePolite(mutedNotice(lang) + t.begin(t.levels[lIdx], lv.cols, lv.rows, posDesc(0, 0, newGrid, lv, t), lv.maxSteps))
   }
 
   const handleMove = useCallback((dir: Dir) => {

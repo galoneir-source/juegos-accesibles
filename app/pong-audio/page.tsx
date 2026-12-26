@@ -7,6 +7,7 @@ import { announceAssertive, announcePolite } from '@/lib/announce'
 import { audio } from '@/lib/audio'
 import { saveScore } from '@/app/actions/scores'
 import { useLang } from '@/lib/lang'
+import { mutedNotice } from '@/lib/muted-notice'
 import GameArea from '@/components/games/GameArea'
 
 type Phase = 'idle' | 'playing' | 'won' | 'lost'
@@ -370,7 +371,7 @@ export default function PongAudioPage() {
     // startGame solo se ejecuta desde onClick, nunca durante el render.
     // eslint-disable-next-line react-hooks/purity
     lastPingRef.current = performance.now()
-    announcePolite(t.begin(t.levels[lIdx]))
+    announcePolite(mutedNotice(lang) + t.begin(t.levels[lIdx]))
     rafRef.current = requestAnimationFrame(tick)
   }
 

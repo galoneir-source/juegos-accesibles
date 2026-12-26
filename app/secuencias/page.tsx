@@ -7,6 +7,7 @@ import { announceAssertive, announcePolite } from '@/lib/announce'
 import { audio } from '@/lib/audio'
 import { saveScore } from '@/app/actions/scores'
 import { useLang } from '@/lib/lang'
+import { mutedNotice } from '@/lib/muted-notice'
 import ToneAnnounceOption from '@/components/games/ToneAnnounceOption'
 import { getAnnounceTones, useAnnounceTones } from '@/lib/tone-announce'
 
@@ -156,9 +157,11 @@ export default function SecuenciasPage() {
     setTimeout(() => boardRef.current?.focus(), 100)
 
     audio.start()
-    announcePolite(t.begin(t.levels[diff], n))
-    // Sin anuncios, más margen para que las instrucciones acaben antes del primer tono.
-    await wait(getAnnounceTones() ? 1200 : 3500)
+    const notice = mutedNotice(lang)
+    announcePolite(notice + t.begin(t.levels[diff], n))
+    // Sin anuncios, más margen para que las instrucciones acaben antes del primer
+    // tono. En silencio, para que la primera fila no corte el aviso.
+    await wait(getAnnounceTones() && !notice ? 1200 : 3500)
 
     for (let i = 0; i < n; i++) {
       setPreviewRow(i)
