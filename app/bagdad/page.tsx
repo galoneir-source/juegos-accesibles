@@ -834,7 +834,7 @@ export default function BagdadPage() {
     setEnemy(foe)
     if (foe) addHist('combat', fightMsg.trim())
     goPhase('playing')
-    announcePolite('Aventura reanudada. ' + roomMsg + fightMsg)
+    announcePolite('Aventura reanudada.' + fightMsg + ' ' + roomMsg)
     audio.start()
     setTimeout(() => inputRef.current?.focus(), 100)
   }

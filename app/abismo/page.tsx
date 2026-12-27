@@ -833,7 +833,7 @@ export default function AbismoPage() {
     setEnemy(foe)
     if (foe) addHist('combat', fightMsg.trim())
     goPhase('playing')
-    announcePolite('Inmersión reanudada. ' + roomMsg + fightMsg)
+    announcePolite('Inmersión reanudada.' + fightMsg + ' ' + roomMsg)
     audio.start()
     setTimeout(() => inputRef.current?.focus(), 100)
   }

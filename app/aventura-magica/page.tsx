@@ -988,7 +988,7 @@ export default function AventuraMagicaPage() {
     syncHealUsed(save.healUsed ?? false)
     if (foe) addHist('combat', fightMsg.trim())
     goPhase('playing')
-    announcePolite('Partida cargada. ' + roomMsg + fightMsg)
+    announcePolite('Partida cargada.' + fightMsg + ' ' + roomMsg)
     audio.start()
     setTimeout(() => inputRef.current?.focus(), 100)
   }

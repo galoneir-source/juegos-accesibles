@@ -834,7 +834,7 @@ export default function OestePage() {
     setEnemy(foe)
     if (foe) addHist('combat', fightMsg.trim())
     goPhase('playing')
-    announcePolite('Partida reanudada. ' + roomMsg + fightMsg)
+    announcePolite('Partida reanudada.' + fightMsg + ' ' + roomMsg)
     audio.start()
     setTimeout(() => inputRef.current?.focus(), 100)
   }

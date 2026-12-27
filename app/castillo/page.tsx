@@ -832,7 +832,7 @@ export default function CastilloPage() {
     setEnemy(foe)
     if (foe) addHist('combat', fightMsg.trim())
     goPhase('playing')
-    announcePolite('Investigación reanudada. ' + roomMsg + fightMsg)
+    announcePolite('Investigación reanudada.' + fightMsg + ' ' + roomMsg)
     audio.start()
     setTimeout(() => inputRef.current?.focus(), 100)
   }

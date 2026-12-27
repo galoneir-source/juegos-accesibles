@@ -833,7 +833,7 @@ export default function ZonaPage() {
     setEnemy(foe)
     if (foe) addHist('combat', fightMsg.trim())
     goPhase('playing')
-    announcePolite('Misión reanudada. ' + roomMsg + fightMsg)
+    announcePolite('Misión reanudada.' + fightMsg + ' ' + roomMsg)
     audio.start()
     setTimeout(() => inputRef.current?.focus(), 100)
   }
