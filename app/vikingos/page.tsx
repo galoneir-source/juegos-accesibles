@@ -829,7 +829,7 @@ export default function VikingosPage() {
     setEnemy(foe)
     if (foe) addHist('combat', fightMsg.trim())
     goPhase('playing')
-    announcePolite('Saga reanudada. ' + roomMsg + fightMsg)
+    announcePolite('Saga reanudada.' + fightMsg + ' ' + roomMsg)
     audio.start()
     setTimeout(() => inputRef.current?.focus(), 100)
   }
