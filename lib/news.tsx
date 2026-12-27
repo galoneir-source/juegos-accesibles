@@ -18,6 +18,7 @@ export const NEWS: Entry[] = [
       <><Link key="t" href="/tetris" className={LINK}>Tetris</Link> dice la pieza siguiente, hacia dónde mira la actual y qué columnas ocupa. Al salir con Escape se pone en pausa.</>,
       <><Link key="w" href="/wordle" className={LINK}>Wordle</Link> tiene la Ñ y no gasta intento si la palabra no está en el diccionario.</>,
       'Al terminar una partida, el foco va al título del resultado.',
+      'Aventuras de texto: si recargas o cierras en mitad de un combate, al continuar sigues peleando donde lo dejaste. Si el jefe final había desaparecido de tu partida guardada, vuelve a estar en su sitio.',
     ],
   },
   {

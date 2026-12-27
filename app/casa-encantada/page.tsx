@@ -6,7 +6,7 @@ import Button from '@/components/ui/Button'
 import { announceAssertive, announcePolite } from '@/lib/announce'
 import { audio } from '@/lib/audio'
 import { saveScore } from '@/app/actions/scores'
-import { The, One, expandDirection, isDirection, isHelp, ofThe, toThe } from '@/lib/adventure'
+import { The, One, expandDirection, isDirection, isHelp, ofThe, the, toThe } from '@/lib/adventure'
 import { handleRadioKeys } from '@/lib/radio-group'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -50,6 +50,7 @@ interface ActiveEnemy {
 type HistEntry = { type: 'scene' | 'cmd' | 'ok' | 'bad' | 'combat' | 'item' | 'narrative' | 'terror'; text: string }
 
 interface SaveData {
+  enemy?: ActiveEnemy | null  // combate a medias; las partidas antiguas no lo traen
   version: number
   world: Room[]
   roomId: number
@@ -444,6 +445,7 @@ export default function CasaEncantadaPage() {
   function doAutoSave() {
     if (phaseRef.current !== 'playing' || worldRef.current.length === 0) return
     persistSave({
+      enemy: enemyRef.current,
       version: SAVE_VERSION,
       world: worldRef.current,
       roomId: roomIdRef.current,
@@ -849,12 +851,21 @@ export default function CasaEncantadaPage() {
     sanityRef.current        = save.sanity
     scoreRef.current         = save.score
     inventoryRef.current     = save.inventory
-    inCombat.current         = false
-    enemyRef.current         = null
     cmdHistRef.current       = []
     ritualCdRef.current      = save.ritualCooldown
 
+    // Al vencer al jefe la partida guardada se borra: si hay una, sigue vivo.
+    // Repara también las antiguas, en las que desaparecía al recargar.
+    const lair = save.world.find(r => r.event === 'boss')
+    if (lair) lair.cleared = false
     const room = save.world[save.roomId]
+    const foe: ActiveEnemy | null = save.enemy ??
+      (room.event === 'boss' ? { ...BOSS_DEF, maxHp: BOSS_DEF.hp, isBoss: true } : null)
+    enemyRef.current = foe
+    inCombat.current = foe !== null
+    const fightMsg = foe
+      ? ` Sigues en combate contra ${the(foe.name)}. Vida enemiga: ${foe.hp}/${foe.maxHp}. Escribe «atacar»${foe.isBoss ? '' : ' o «huir»'}.`
+      : ''
     const dirs = (Object.keys(room.exits) as Direction[]).map(d =>
       room.lockedExits[d] ? `${d} (cerrada)` : d
     )
@@ -865,8 +876,10 @@ export default function CasaEncantadaPage() {
     ]
 
     applyUIState(cl, save.health, save.sanity, save.score, save.inventory, initHist, save.ritualCooldown)
+    setEnemy(foe)
+    if (foe) addHist('combat', fightMsg.trim())
     goPhase('playing')
-    announcePolite('Partida cargada. ' + roomMsg)
+    announcePolite('Partida cargada. ' + roomMsg + fightMsg)
     audio.start()
     setTimeout(() => inputRef.current?.focus(), 100)
   }
