@@ -711,6 +711,7 @@ export default function AventuraMagicaPage() {
       addHist('combat', `Pero ${the(e.name)} aprovecha para atacar: ${received} de daño${shieldNote}. Vida: ${hpAfter}/${maxHpRef.current}.`)
       if (hpAfter <= 0) {
         addHist('bad', 'Has caído.')
+        announceAssertive(`${The(e.name)} te hace ${received} de daño. Has muerto. Fin del juego.`)
         audio.gameOver()
         deleteSave(); setHasSaveData(false)
         goPhase('lost')
@@ -736,6 +737,7 @@ export default function AventuraMagicaPage() {
         audio.incorrect()
         if (hp <= 0) {
           addHist('bad', 'Has caído intentando robar.')
+          announceAssertive(`Fallas el robo y pierdes ${penalty} de vida. Has muerto. Fin del juego.`)
           audio.gameOver()
           deleteSave(); setHasSaveData(false)
           goPhase('lost')
