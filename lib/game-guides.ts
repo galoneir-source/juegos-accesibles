@@ -419,6 +419,6 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
   'aventura-magica': {
     como: 'Fantasía medieval en el reino de Eloria: el Dragón de las Sombras ha roto el Cristal Eterno y tienes que reunir sus 3 fragmentos para poder enfrentarte a él. Todo es texto, así que el lector de pantalla te lee cada sala y tú respondes escribiendo. Con «inventario» oyes tu vida, los fragmentos que llevas y tus objetos.',
     controles: 'Escribe la orden y pulsa Enter: «ir norte» (o sur, este, oeste), «mirar», «inventario», «tomar» y «usar poción» para curarte. En combate, «atacar» o «huir»; del Dragón no se puede huir. Las flechas arriba y abajo recuperan las órdenes anteriores y H repite las instrucciones.',
-    progreso: 'Eliges entre tres personajes. El Paladín escribe «curar» en combate para recuperar 30 puntos de vida, una vez por batalla. La Hechicera lanza «hechizo» cada 3 turnos. El Ladrón usa «sigilo» para evitar el suceso de una sala, «robar» en combate para ganar puntos y detecta las trampas. La puerta del Dragón no se abre hasta que tienes los 3 fragmentos, y con ellos le haces daño extra.',
+    progreso: 'Eliges entre tres personajes. El Paladín escribe «curar» en combate para recuperar 30 puntos de vida, una vez por batalla. La Hechicera lanza «hechizo» cada 3 turnos. El Ladrón usa «sigilo» para evitar el suceso de una sala, «robar» en combate para ganar puntos y detecta las trampas. La puerta del Dragón no se abre hasta que tienes los 3 fragmentos, y con ellos el hechizo de la Hechicera le hace más daño.',
   },
 }

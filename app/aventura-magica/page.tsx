@@ -56,6 +56,8 @@ type HistEntry = {
 }
 
 interface SaveData {
+  enemy?: ActiveEnemy | null  // combate a medias; las partidas antiguas no lo traen
+  healUsed?: boolean
   version: number
   world: Room[]
   roomId: number
@@ -178,7 +180,7 @@ const NARRATIVES = [
     text:
       'El espíritu de un caballero caído se materializa ante ti. ' +
       '"Fui el último en intentarlo. El Dragón no sangra con armas normales... ' +
-      'pero con los tres Fragmentos reunidos, la Espada Élfica triplica su poder. ' +
+      'pero sin los tres Fragmentos ni siquiera llegarás ante él, y la Espada Élfica le hiere más que cualquier otra. ' +
       'El Escudo Encantado también absorbe su aliento de fuego. ' +
       'Ve preparado." El espíritu desaparece con una reverencia.',
     reward: 30,
@@ -254,7 +256,7 @@ const INSTRUCTIONS =
   'Inventario para ver vida, fragmentos y objetos. Tomar para recoger objetos. Usar poción para curarte. ' +
   'En combate: atacar o huir. No puedes huir del Dragón. ' +
   'Paladín: curar en combate restaura 30 de vida (una vez por batalla). ' +
-  'Hechicera: hechizo en combate (40–70 daño, cada 3 turnos). Con los 3 fragmentos: +40 bonus vs el Dragón. ' +
+  'Hechicera: hechizo en combate (40–70 daño, cada 3 turnos). Con los 3 fragmentos, su hechizo hace 40 más de daño al Dragón. ' +
   'Ladrón: sigilo para evitar el evento de una sala; robar en combate para ganar puntos extra; detecta trampas. ' +
   'La puerta del Dragón está sellada hasta que tengas los 3 Fragmentos. Tecla H repite instrucciones.'
 
@@ -432,6 +434,8 @@ export default function AventuraMagicaPage() {
   function doAutoSave() {
     if (phaseRef.current !== 'playing' || worldRef.current.length === 0) return
     persistSave({
+      enemy: enemyRef.current,
+      healUsed: healUsedRef.current,
       version: SAVE_VERSION,
       world: worldRef.current,
       roomId: roomIdRef.current,
@@ -511,7 +515,6 @@ export default function AventuraMagicaPage() {
           (total === 3 ? ' ¡El Cristal Eterno está casi completo! El sello del Dragón se debilita.' : '')
         )
         audio.start()
-        if (total === 3)
         break
       }
 
@@ -954,14 +957,22 @@ export default function AventuraMagicaPage() {
     scoreRef.current      = save.score
     inventoryRef.current  = save.inventory
     shardsRef.current     = save.shards ?? []
-    inCombat.current      = false
-    enemyRef.current      = null
     cmdHistRef.current    = []
     specialCdRef.current  = save.specialCooldown ?? 0
-    healUsedRef.current   = false
     sigiloUsedRef.current = false
 
+    // Al vencer al jefe la partida guardada se borra: si hay una, sigue vivo.
+    // Repara también las antiguas, en las que desaparecía al recargar.
+    const lair = save.world.find(r => r.event === 'boss')
+    if (lair) lair.cleared = false
     const room = save.world[save.roomId]
+    const foe: ActiveEnemy | null = save.enemy ??
+      (room.event === 'boss' ? { ...BOSS_DEF, maxHp: BOSS_DEF.hp, isBoss: true, breathTurn: 0 } : null)
+    enemyRef.current = foe
+    inCombat.current = foe !== null
+    const fightMsg = foe
+      ? ` Sigues en combate contra ${the(foe.name)}. Vida enemiga: ${foe.hp}/${foe.maxHp}. Escribe «atacar»${foe.isBoss ? '' : ' o «huir»'}.`
+      : ''
     const dirs = (Object.keys(room.exits) as Direction[]).map(d =>
       room.lockedExits?.[d] ? `${d} (sellada)` : d
     )
@@ -973,8 +984,11 @@ export default function AventuraMagicaPage() {
     ]
 
     applyUIState(cl, save.health, save.score, save.inventory, shr, initHist, save.specialCooldown ?? 0)
+    setEnemy(foe)
+    syncHealUsed(save.healUsed ?? false)
+    if (foe) addHist('combat', fightMsg.trim())
     goPhase('playing')
-    announcePolite('Partida cargada. ' + roomMsg)
+    announcePolite('Partida cargada. ' + roomMsg + fightMsg)
     audio.start()
     setTimeout(() => inputRef.current?.focus(), 100)
   }
