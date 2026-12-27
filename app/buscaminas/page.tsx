@@ -313,7 +313,12 @@ export default function BuscaminasPage() {
       const cascaded    = nowRevealed > prevRevealed + 1
       const total       = rows * cols - cfg().mines
 
-      if (cascaded) {
+      // La última celda la cuenta el anuncio de victoria: si no, «4.» llegaba
+      // después de «¡Ganaste!».
+      const won = nowRevealed >= total
+      if (won) {
+        // nada: lo anuncia el bloque de abajo
+      } else if (cascaded) {
         audio.mineCascade()
         announcePolite(`Celda vacía. ${nowRevealed} de ${total} descubiertas.`)
       } else {
@@ -321,7 +326,7 @@ export default function BuscaminasPage() {
         announcePolite(current.count === 0 ? 'Vacía.' : `${current.count}.`)
       }
 
-      if (nowRevealed >= total) {
+      if (won) {
         const secs = Math.round((performance.now() - startTimeRef.current) / 1000)
         const pts  = Math.max(100, BASE_SCORE[diffRef.current] - secs * 3)
         scoreRef.current = pts

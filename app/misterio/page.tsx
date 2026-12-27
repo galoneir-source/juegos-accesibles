@@ -121,7 +121,6 @@ export default function MisterioPage() {
     const suspectsNote = suspects ? ` Aquí está: ${suspects}.` : ''
     const msg = `${loc.name}. ${loc.desc}${suspectsNote} Salidas: ${exits}.`
     addHist('scene', msg)
-    announcePolite(msg)
   }
 
   // ── Command processor ───────────────────────────────────────────────────────
@@ -144,11 +143,10 @@ export default function MisterioPage() {
       const found = [...cluesRef.current]
       if (found.length === 0) {
         const msg = 'Tu expediente está vacío. Examina la escena e interroga a los sospechosos.'
-        addHist('ok', msg); announcePolite(msg); return
+        addHist('ok', msg); return
       }
       const lines = found.map(c => `• ${game.clues[c].name}: ${game.clues[c].desc}`).join('\n')
       addHist('ok', `Pistas encontradas (${found.length}):\n${lines}`)
-      announcePolite(`${found.length} pistas en tu expediente.`)
       return
     }
 
@@ -158,7 +156,6 @@ export default function MisterioPage() {
         `• ${SUSPECT_NAMES[s]}: ${LOCATION_NAMES[SUSPECT_LOCATIONS[s]]}`
       ).join('\n')
       addHist('ok', `Sospechosos y su ubicación:\n${lines}`)
-      announcePolite('Lista de sospechosos en pantalla.')
       return
     }
 
@@ -194,7 +191,6 @@ export default function MisterioPage() {
         const objList = Object.values(loc.objects).map(o => o.name).join(', ')
         if (!objList) { addHist('ok', 'No hay nada que examinar aquí.'); return }
         addHist('ok', `Objetos en esta sala: ${objList}.`)
-        announcePolite(`Objetos: ${objList}.`)
         return
       }
 
@@ -205,13 +201,11 @@ export default function MisterioPage() {
       }
       const obj = loc.objects[key]
       addHist('ok', `${obj.name}: ${obj.desc}`)
-      announcePolite(obj.desc)
       if (obj.clue && addClue(obj.clue)) {
         const clue = game.clues[obj.clue]
         syncScore(scoreRef.current + 15)
         addHist('clue', `¡Nueva pista! ${clue.name}: ${clue.desc}`)
         audio.correct()
-        announceAssertive(`Pista encontrada: ${clue.name}.`)
       }
       return
     }
@@ -231,14 +225,12 @@ export default function MisterioPage() {
       const idx = suspIdxRef.current[sid]
       const stmt = game.statements[sid][idx]
       addHist('dialog', `${SUSPECT_NAMES[sid]}: "${stmt.text}"`)
-      announcePolite(`${SUSPECT_NAMES[sid]}: ${stmt.text}`)
       audio.click()
       if (stmt.clue && addClue(stmt.clue)) {
         const clue = game.clues[stmt.clue]
         syncScore(scoreRef.current + 15)
         addHist('clue', `¡Nueva pista! ${clue.name}: ${clue.desc}`)
         audio.correct()
-        announceAssertive(`Pista: ${clue.name}.`)
       } else {
         syncScore(scoreRef.current + 3)
       }

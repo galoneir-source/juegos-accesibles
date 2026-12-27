@@ -112,7 +112,7 @@ export default async function Home() {
 
         <p lang="en" className="mb-8 text-base">
           {/* <a> normal: la carga completa cambia el lang de <html>. */}
-          <a href="/en" hrefLang="en" className={LINK}>English: free audio games for blind players</a>
+          <a href="/en" hrefLang="en" lang="en" className={LINK}>English: free audio games for blind players</a>
         </p>
 
         <section aria-labelledby="antes-de-jugar" className="mb-10 p-5 rounded-lg border border-[#333] bg-[#111] text-base leading-relaxed">

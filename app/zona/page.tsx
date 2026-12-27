@@ -6,6 +6,8 @@ import Button from '@/components/ui/Button'
 import { announceAssertive, announcePolite } from '@/lib/announce'
 import { audio } from '@/lib/audio'
 import { saveScore } from '@/app/actions/scores'
+import { The, One, expandDirection, isDirection, isHelp, the, toThe } from '@/lib/adventure'
+import { handleRadioKeys } from '@/lib/radio-group'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -25,6 +27,7 @@ interface ClassDef {
 interface ItemDef { id: string; name: string; desc: string }
 
 interface Room {
+  visited?: boolean  // ya dio sus 5 puntos por entrar
   description: string
   exits: Partial<Record<Direction, number>>
   lockedExits: Partial<Record<Direction, boolean>>
@@ -420,7 +423,6 @@ export default function ZonaPage() {
     )
     const msg = `${room.description} Salidas: ${dirs.join(', ')}.`
     addHist('scene', msg)
-    announcePolite(msg)
   }
 
   function doAutoSave() {
@@ -444,7 +446,8 @@ export default function ZonaPage() {
     prevIdRef.current = roomIdRef.current
     roomIdRef.current = id
     const room = worldRef.current[id]
-    syncScore(scoreRef.current + 5)
+    if (!room.visited && !room.cleared) syncScore(scoreRef.current + 5)
+    room.visited = true
     describeRoom(room)
     if (room.cleared) return
     if (room.event !== 'item') room.cleared = true
@@ -459,7 +462,6 @@ export default function ZonaPage() {
           `Escribe "atacar"${classRef.current === 'medica' ? ' o "toxina"' : ''}. No puedes huir del Señor.`
         )
         audio.incorrect()
-        announceAssertive('¡Jefe final! El Señor de la Zona te desafía.')
         break
       }
 
@@ -467,7 +469,6 @@ export default function ZonaPage() {
         const n = room.narrative!
         syncScore(scoreRef.current + n.reward)
         addHist('narrative', `${n.text} (+${n.reward} puntos)`)
-        announcePolite(n.text)
         break
       }
 
@@ -477,8 +478,8 @@ export default function ZonaPage() {
         syncHealth(hp)
         addHist('bad', `Trampa — ${desc} Pierdes ${damage} de vida. Vida: ${hp}/${maxHpRef.current}.`)
         audio.incorrect()
-        announceAssertive(`Trampa. Pierdes ${damage} de vida. Vida: ${hp}.`)
         if (hp <= 0) {
+          announceAssertive(`Trampa. Pierdes ${damage} de vida. Fin del juego.`)
           addHist('bad', 'Has muerto. El páramo reclamó una víctima más.')
           audio.gameOver()
           deleteSave(); setHasSaveData(false)
@@ -494,7 +495,6 @@ export default function ZonaPage() {
         syncScore(scoreRef.current + total)
         addHist('ok', `Tesoro — ${desc} +${total} puntos${bonus ? ` (bonus saqueador +${bonus})` : ''}.`)
         audio.correct()
-        announcePolite(`Tesoro encontrado. +${total} puntos.`)
         break
       }
 
@@ -504,7 +504,6 @@ export default function ZonaPage() {
         syncHealth(hp)
         addHist('ok', `Curación — ${desc} Vida: ${hp}/${maxHpRef.current}.`)
         audio.correct()
-        announcePolite(`Te curas. Vida: ${hp}.`)
         break
       }
 
@@ -513,17 +512,15 @@ export default function ZonaPage() {
         const ae: ActiveEnemy = { ...e, maxHp: e.hp, isBoss: false }
         enemyRef.current = ae; inCombat.current = true; setEnemy(ae)
         addHist('combat',
-          `Un ${e.name} te sale al paso entre los escombros. Vida: ${e.hp}/${e.hp}. ` +
+          `${One(e.name)} te sale al paso entre los escombros. Vida: ${e.hp}/${e.hp}. ` +
           `Escribe "atacar"${classRef.current === 'medica' ? ', "toxina"' : ''} o "huir".`
         )
         audio.incorrect()
-        announceAssertive(`Combate. Un ${e.name} te ataca.`)
         break
       }
 
       case 'item': {
         addHist('item', `Ves en el suelo: ${room.item!.name}. ${room.item!.desc} Escribe "tomar" para recogerlo.`)
-        announcePolite(`Objeto: ${room.item!.name}. Escribe tomar.`)
         break
       }
     }
@@ -542,7 +539,7 @@ export default function ZonaPage() {
         syncScore(scoreRef.current + bonus)
         inCombat.current = false; enemyRef.current = null; setEnemy(null)
         addHist('ok',
-          `¡Derrotas al ${e.name}! Cae de rodillas y su armadura se resquebraja. ` +
+          `¡Derrotas ${toThe(e.name)}! Cae de rodillas y su armadura se resquebraja. ` +
           `El páramo queda en silencio por primera vez en décadas. ` +
           `+${e.reward} puntos. Bonus de vida: +${bonus} puntos.`
         )
@@ -552,7 +549,7 @@ export default function ZonaPage() {
         goPhase('won')
         return true
       }
-      addHist('ok', `Derrotas al ${e.name}. +${e.reward} puntos.`)
+      addHist('ok', `Derrotas ${toThe(e.name)}. +${e.reward} puntos.`)
       audio.correct()
       if (Math.random() < 0.3) {
         const heal = 25
@@ -560,7 +557,6 @@ export default function ZonaPage() {
         addHist('ok', `Entre sus pertenencias encuentras un estimulante médico. +${heal} de vida. Vida: ${healthRef.current}/${maxHpRef.current}.`)
       }
       inCombat.current = false; enemyRef.current = null; setEnemy(null)
-      announceAssertive(`${e.name} derrotado.`)
       describeRoom(worldRef.current[roomIdRef.current])
       return true
     }
@@ -574,15 +570,14 @@ export default function ZonaPage() {
     enemyRef.current = updated; setEnemy(updated); syncHealth(playerHp)
 
     addHist('combat',
-      `Le haces ${dmg} de daño al ${e.name} (vida: ${enemyHp}/${e.maxHp}). ` +
-      `El ${e.name} te hace ${received} de daño${armNote}. Tu vida: ${playerHp}/${maxHpRef.current}.`
+      `Le haces ${dmg} de daño ${toThe(e.name)} (vida: ${enemyHp}/${e.maxHp}). ` +
+      `${The(e.name)} te hace ${received} de daño${armNote}. Tu vida: ${playerHp}/${maxHpRef.current}.`
     )
     audio.click()
-    announcePolite(`Tu vida: ${playerHp}. Vida del ${e.name}: ${enemyHp}.`)
 
     if (playerHp <= 0) {
       inCombat.current = false; enemyRef.current = null; setEnemy(null)
-      addHist('bad', `El ${e.name} te da el golpe definitivo. El páramo tiene una víctima más.`)
+      addHist('bad', `${The(e.name)} te da el golpe definitivo. El páramo tiene una víctima más.`)
       audio.gameOver()
       deleteSave(); setHasSaveData(false)
       announceAssertive('Has muerto. Fin del juego.')
@@ -604,9 +599,8 @@ export default function ZonaPage() {
       }
       inCombat.current = false; enemyRef.current = null; setEnemy(null)
       syncScore(Math.max(0, scoreRef.current - 5))
-      addHist('bad', `Huyes del combate con el ${e.name}. -5 puntos.`)
+      addHist('bad', `Huyes del combate con ${the(e.name)}. -5 puntos.`)
       audio.incorrect()
-      announcePolite('Huiste del combate.')
       const prev = prevIdRef.current
       if (prev !== null) { roomIdRef.current = prev; describeRoom(worldRef.current[prev]) }
       return
@@ -634,7 +628,7 @@ export default function ZonaPage() {
       const dmgRaw = base + Math.floor(Math.random() * 11)
       const dmg = e.isBoss && hasRifle ? dmgRaw * 2 : dmgRaw
       const rifleNote = e.isBoss && hasRifle ? ` (rifle ×2 vs Señor: ${dmg})` : ''
-      addHist('combat', `Atacas al ${e.name} con ${dmg} de daño${rifleNote}.`)
+      addHist('combat', `Atacas ${toThe(e.name)} con ${dmg} de daño${rifleNote}.`)
       resolveAttack(dmg, e)
       return
     }
@@ -649,10 +643,12 @@ export default function ZonaPage() {
 
   function processCommand(raw: string) {
     if (phaseRef.current !== 'playing') return
-    const cmd = normalize(raw)
+    const cmd = expandDirection(normalize(raw))
     addHist('cmd', `> ${raw}`)
     cmdHistRef.current.unshift(raw)
     setHistIdx(-1)
+
+    if (isHelp(cmd)) { addHist('ok', INSTRUCTIONS); return }
 
     if (inCombat.current) { handleCombat(cmd); doAutoSave(); return }
 
@@ -666,7 +662,7 @@ export default function ZonaPage() {
         ? ` · Toxina disponible en ${magicCdRef.current} turno${magicCdRef.current > 1 ? 's' : ''}`
         : ''
       const msg = `Vida: ${healthRef.current}/${maxHpRef.current}. Puntos: ${scoreRef.current}. Objetos: ${items}.${cdNote}`
-      addHist('ok', msg); announcePolite(msg); return
+      addHist('ok', msg); return
     }
 
     if (/^(rastrear|explorar|escanear|buscar|sondear|reconocer)$/.test(cmd)) {
@@ -681,7 +677,7 @@ export default function ZonaPage() {
         return `${d}: ${label}${locked}`
       })
       const msg = `Reconocimiento de zona: ${lines.join('. ')}.`
-      addHist('ok', msg); announcePolite(msg); return
+      addHist('ok', msg); return
     }
 
     if (/^(tomar|recoger|coger|agarrar|t)$/.test(cmd)) {
@@ -693,7 +689,7 @@ export default function ZonaPage() {
       room.cleared = true; room.item = undefined
       syncInventory([...inventoryRef.current, item.id])
       addHist('ok', `Recoges: ${item.name}. ${item.desc}`)
-      audio.correct(); announcePolite(`Recogiste ${item.name}.`)
+      audio.correct()
       doAutoSave(); return
     }
 
@@ -708,7 +704,7 @@ export default function ZonaPage() {
         syncHealth(hp)
         syncInventory(inventoryRef.current.filter(i => i !== 'botiquin'))
         addHist('ok', `Usas el botiquín de campo. +50 de vida. Vida: ${hp}/${maxHpRef.current}.`)
-        audio.correct(); announcePolite(`Usas el botiquín. Vida: ${hp}.`)
+        audio.correct()
         doAutoSave(); return
       }
       addHist('bad', 'El rifle y la armadura se usan automáticamente en combate.'); return
@@ -717,6 +713,9 @@ export default function ZonaPage() {
     const go = cmd.match(/^(?:ir|go|caminar|avanzar|entrar|correr)\s+(?:al?\s+)?(.+)$/)
     if (go) {
       const dir = go[1].trim() as Direction
+      if (!isDirection(dir)) {
+        addHist('bad', `No conozco la dirección «${dir}». Puedes ir al norte, sur, este u oeste.`); audio.incorrect(); return
+      }
       const room = worldRef.current[roomIdRef.current]
       const dest = room.exits[dir]
       if (dest === undefined) {
@@ -725,9 +724,7 @@ export default function ZonaPage() {
       if (room.lockedExits[dir]) {
         if (inventoryRef.current.includes('tarjeta')) {
           room.lockedExits[dir] = false
-          syncInventory(inventoryRef.current.filter(i => i !== 'tarjeta'))
           addHist('ok', `La puerta al ${dir} estaba sellada por el sistema del Señor. La tarjeta de acceso anula el bloqueo.`)
-          announcePolite(`Usas la tarjeta para abrir la puerta al ${dir}.`)
         } else {
           addHist('bad', `La puerta al ${dir} está sellada por el sistema de seguridad del Señor. Necesitas la tarjeta de acceso.`)
           audio.incorrect(); return
@@ -737,7 +734,7 @@ export default function ZonaPage() {
       doAutoSave(); return
     }
 
-    addHist('bad', 'Comando no reconocido. Prueba: ir norte/sur/este/oeste, mirar, inventario, tomar, usar botiquín.')
+    addHist('bad', 'Comando no reconocido. Prueba: ir norte/sur/este/oeste, mirar, inventario, tomar, usar botiquín, ayuda.')
     audio.incorrect()
   }
 
@@ -890,11 +887,12 @@ export default function ZonaPage() {
     const classes: CharacterClass[] = ['soldado', 'medica', 'saqueador']
     return (
       <GameShell title="La Zona Muerta" instructions={INSTRUCTIONS} score={0}>
-        <div className="space-y-6">
+        <div key="selecting" className="space-y-6">
           <h2 className="text-xl text-[#ffd700] text-center">Elige tu clase</h2>
           <div
             className="grid grid-cols-1 sm:grid-cols-3 gap-4"
             role="radiogroup"
+            onKeyDown={handleRadioKeys}
             aria-label="Selecciona clase de personaje"
           >
             {classes.map(cl => {
@@ -905,6 +903,7 @@ export default function ZonaPage() {
                   key={cl}
                   role="radio"
                   aria-checked={sel}
+                  tabIndex={sel ? 0 : -1}
                   onClick={() => setSelectedClass(cl)}
                   className={`p-4 rounded-lg border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd700] cursor-pointer ${
                     sel ? 'border-[#ffd700] bg-[#1a1a1a]' : 'border-[#333] bg-[#111] hover:border-[#555]'
@@ -988,7 +987,6 @@ export default function ZonaPage() {
           {enemy && (
             <span
               className="text-[#f97316] font-medium"
-              aria-live="polite"
             >
               <span className="sr-only">En combate contra {enemy.name}, vida {enemy.hp} de {enemy.maxHp}</span>
               <span aria-hidden="true">{enemy.name}: {enemy.hp}/{enemy.maxHp}</span>

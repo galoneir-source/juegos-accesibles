@@ -127,7 +127,7 @@ export default function BlackjackPage() {
     if (phase === 'playing') {
       announcePolite(`Tu mano: ${playerHand.map(cardLabel).join(', ')}. Valor: ${playerValue}. Dealer muestra: ${cardLabel(dealerHand[0])}.`)
     } else if (phase === 'finished' && outcome) {
-      announcePolite(`Resultado: ${OUTCOME_TEXT[outcome]}. Tu mano: ${playerHand.map(cardLabel).join(', ')} (${playerValue}). Dealer: ${dealerHand.map(cardLabel).join(', ')} (${dealerValue}).`)
+      announcePolite(`Resultado: ${OUTCOME_TEXT[outcome]} Tu mano: ${playerHand.map(cardLabel).join(', ')} (${playerValue}). Dealer: ${dealerHand.map(cardLabel).join(', ')} (${dealerValue}).`)
     }
   }, [phase, playerHand, dealerHand, playerValue, dealerValue, outcome])
 
@@ -268,7 +268,11 @@ export default function BlackjackPage() {
         case 'r': readState(); break
         case 'p': if (phase === 'playing') handleHit(); break
         case 's': if (phase === 'playing') handleStand(); break
-        case 'd': if (phase === 'playing' && playerHand.length === 2) handleDouble(); break
+        case 'd':
+          if (phase !== 'playing') break
+          if (playerHand.length === 2) handleDouble()
+          else announcePolite('Solo puedes doblar con las dos primeras cartas.')
+          break
         case 'n': startGame(); break
       }
     }

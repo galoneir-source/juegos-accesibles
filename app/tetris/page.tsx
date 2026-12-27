@@ -54,6 +54,17 @@ const PIECE_NAMES: Record<TetrominoType, string> = {
   L: 'L',
 }
 
+// Hacia dónde mira cada pieza tras 0, 1, 2 y 3 giros a la derecha.
+const ORIENTATION: Record<TetrominoType, string[]> = {
+  I: ['tumbada', 'de pie', 'tumbada', 'de pie'],
+  O: ['', '', '', ''],
+  T: ['pico arriba', 'pico a la derecha', 'pico abajo', 'pico a la izquierda'],
+  S: ['tumbada', 'de pie', 'tumbada', 'de pie'],
+  Z: ['tumbada', 'de pie', 'tumbada', 'de pie'],
+  J: ['tumbada, gancho arriba a la izquierda', 'de pie, gancho arriba a la derecha', 'tumbada, gancho abajo a la derecha', 'de pie, gancho abajo a la izquierda'],
+  L: ['tumbada, gancho arriba a la derecha', 'de pie, gancho abajo a la derecha', 'tumbada, gancho abajo a la izquierda', 'de pie, gancho arriba a la izquierda'],
+}
+
 const LINE_SCORES = [0, 100, 300, 500, 800]
 
 function dropInterval(level: number): number {
@@ -69,7 +80,8 @@ const INSTRUCTIONS =
   'Completa líneas horizontales para eliminarlas y sumar puntos. ' +
   'Cada 10 líneas subes de nivel y las piezas caen más rápido. ' +
   'Tecla E: barrido sonoro de columnas de izquierda a derecha, tono agudo es columna libre y tono grave es columna llena; también anuncia cuántas celdas libres hay bajo la pieza actual y cuántas filas caerá. ' +
-  'P: pausar. R: leer estado. H: repetir instrucciones.'
+  'Al mover o rotar se dicen las columnas que ocupa la pieza y hacia dónde mira, y al salir cada pieza, cuál es la siguiente. ' +
+  'P: pausar. Escape: salir de la zona de juego y pausar. R: leer estado, con la pieza actual y la siguiente. H: repetir instrucciones.'
 
 // ── Pure game logic (outside component) ───────────────────────────────────────
 
@@ -78,6 +90,7 @@ interface Piece {
   matrix: number[][]
   x: number
   y: number
+  turns: number  // giros a la derecha, 0–3
 }
 
 function rotateCW(matrix: number[][]): number[][] {
@@ -125,7 +138,7 @@ function tryRotate(piece: Piece, board: number[][]): Piece | null {
   const rotated = rotateCW(piece.matrix)
   for (const kick of [0, -1, 1, -2, 2]) {
     if (fits(rotated, piece.x + kick, piece.y, board))
-      return { ...piece, matrix: rotated, x: piece.x + kick }
+      return { ...piece, matrix: rotated, x: piece.x + kick, turns: (piece.turns + 1) % 4 }
   }
   return null
 }
@@ -142,8 +155,23 @@ function randomType(): TetrominoType {
 
 function spawnPiece(type: TetrominoType): Piece {
   const matrix = SHAPES[type].map(r => [...r])
-  return { type, matrix, x: Math.floor((COLS - matrix[0].length) / 2), y: 0 }
+  return { type, matrix, x: Math.floor((COLS - matrix[0].length) / 2), y: 0, turns: 0 }
 }
+
+// «columnas 4 a 6»: las que ocupa de verdad, no las de su matriz.
+function columnsText(piece: Piece): string {
+  const cols = piece.matrix.flatMap(row => row.flatMap((v, c) => (v ? [piece.x + c + 1] : [])))
+  const from = Math.min(...cols)
+  const to = Math.max(...cols)
+  return from === to ? `columna ${from}` : `columnas ${from} a ${to}`
+}
+
+function pieceText(piece: Piece): string {
+  const dir = ORIENTATION[piece.type][piece.turns]
+  return `${PIECE_NAMES[piece.type]}${dir ? `, ${dir}` : ''}, ${columnsText(piece)}`
+}
+
+const capital = (s: string) => s[0].toUpperCase() + s.slice(1)
 
 function emptyBoard(): number[][] {
   return Array.from({ length: ROWS }, () => Array(COLS).fill(0))
@@ -183,7 +211,7 @@ export default function TetrisPage() {
     const piece = spawnPiece(type)
     if (!fits(piece.matrix, piece.x, piece.y, boardRef.current)) return false
     currentRef.current = piece
-    announcePolite(`Pieza ${PIECE_NAMES[type]}.`)
+    announcePolite(`Pieza ${PIECE_NAMES[type]}. Siguiente: ${PIECE_NAMES[nextRef.current]}.`)
     return true
   }
 
@@ -227,17 +255,18 @@ export default function TetrisPage() {
           setScore(scoreRef.current)
           setLines(linesRef.current)
           audio.tetrisClear(cleared)
-          announceAssertive(
-            cleared === 4
-              ? `¡Tetris! 4 líneas. +${pts} puntos. Total: ${scoreRef.current}.`
-              : `${cleared} ${cleared === 1 ? 'línea' : 'líneas'}. +${pts} puntos.`
-          )
           const newLevel = Math.floor(linesRef.current / 10) + 1
+          // Un solo anuncio: dos seguidos se pisan y se perdían las líneas.
+          announceAssertive(
+            (cleared === 4
+              ? `¡Tetris! 4 líneas. +${pts} puntos. Total: ${scoreRef.current}.`
+              : `${cleared} ${cleared === 1 ? 'línea' : 'líneas'}. +${pts} puntos.`) +
+            (newLevel > levelRef.current ? ` ¡Nivel ${newLevel}!` : '')
+          )
           if (newLevel > levelRef.current) {
             levelRef.current = newLevel
             setLevel(newLevel)
             audio.correct()
-            announceAssertive(`¡Nivel ${newLevel}!`)
           }
         } else {
           audio.tetrisPlace()
@@ -418,6 +447,42 @@ export default function TetrisPage() {
     ).join(', ')
   }
 
+  function scanBoard() {
+    const p = currentRef.current
+    if (!p) return
+    const free = scanColumns()
+    // Columns occupied by the piece
+    const pieceCols = new Set<number>()
+    p.matrix.forEach((row) =>
+      row.forEach((v, c) => { if (v) pieceCols.add(p.x + c) })
+    )
+    const colInfo = [...pieceCols].sort((a, b) => a - b)
+      .map(c => {
+        const freeStr  = `${free[c]} libre${free[c] !== 1 ? 's' : ''}`
+        const contents = describeColumn(c)
+        return `columna ${c + 1}: ${freeStr}${contents !== 'vacía' ? '; ' + contents : ''}`
+      })
+      .join('. ')
+    const drop = ghostY(p, boardRef.current) - p.y
+    announcePolite(`${pieceText(p)}. Caerá ${drop} fila${drop !== 1 ? 's' : ''}. ${colInfo}.`)
+  }
+
+  function readState() {
+    const p = currentRef.current
+    announcePolite(
+      `Puntos: ${scoreRef.current}. Líneas: ${linesRef.current}. Nivel: ${levelRef.current}. ` +
+      (p ? `Pieza: ${pieceText(p)}. ` : '') +
+      `Siguiente: ${PIECE_NAMES[nextRef.current]}.`
+    )
+  }
+
+  function pauseGame(message: string) {
+    if (phaseRef.current !== 'playing') return
+    cancelAnimationFrame(rafRef.current)
+    syncPhase('paused')
+    announcePolite(message)
+  }
+
   // Playing controls
   useEffect(() => {
     if (phase !== 'playing') return
@@ -432,6 +497,10 @@ export default function TetrisPage() {
           if (piece && fits(piece.matrix, piece.x - 1, piece.y, board)) {
             currentRef.current = { ...piece, x: piece.x - 1 }
             audio.tetrisMove()
+            announcePolite(`${capital(columnsText(currentRef.current))}.`)
+          } else if (piece) {
+            audio.wall()
+            announcePolite(`No cabe. ${capital(columnsText(piece))}.`)
           }
           break
         case 'ArrowRight':
@@ -439,6 +508,10 @@ export default function TetrisPage() {
           if (piece && fits(piece.matrix, piece.x + 1, piece.y, board)) {
             currentRef.current = { ...piece, x: piece.x + 1 }
             audio.tetrisMove()
+            announcePolite(`${capital(columnsText(currentRef.current))}.`)
+          } else if (piece) {
+            audio.wall()
+            announcePolite(`No cabe. ${capital(columnsText(piece))}.`)
           }
           break
         case 'ArrowDown':
@@ -453,7 +526,14 @@ export default function TetrisPage() {
           e.preventDefault()
           if (!piece) break
           const rotated = tryRotate(piece, board)
-          if (rotated) { currentRef.current = rotated; audio.tetrisRotate() }
+          if (rotated) {
+            currentRef.current = rotated
+            audio.tetrisRotate()
+            announcePolite(`${capital(ORIENTATION[rotated.type][rotated.turns] || 'cuadrado, igual')}. ${capital(columnsText(rotated))}.`)
+          } else {
+            audio.wall()
+            announcePolite('No cabe girada.')
+          }
           break
         }
         case ' ': {
@@ -467,39 +547,10 @@ export default function TetrisPage() {
         }
         case 'p': case 'P':
           e.preventDefault()
-          cancelAnimationFrame(rafRef.current)
-          syncPhase('paused')
-          announcePolite('Pausado. Pulsa P para continuar.')
+          pauseGame('Pausado. Pulsa P para continuar.')
           break
-        case 'e': case 'E': {
-          e.preventDefault()
-          const p = currentRef.current
-          if (!p) break
-          const free = scanColumns()
-          // Columns occupied by the piece
-          const pieceCols = new Set<number>()
-          p.matrix.forEach((row) =>
-            row.forEach((v, c) => { if (v) pieceCols.add(p.x + c) })
-          )
-          const colInfo = [...pieceCols].sort((a, b) => a - b)
-            .map(c => {
-              const freeStr  = `${free[c]} libre${free[c] !== 1 ? 's' : ''}`
-              const contents = describeColumn(c)
-              return `columna ${c + 1}: ${freeStr}${contents !== 'vacía' ? '; ' + contents : ''}`
-            })
-            .join('. ')
-          const drop = ghostY(p, board) - p.y
-          announcePolite(`${PIECE_NAMES[p.type]}, columna ${p.x + 1}. Caerá ${drop} fila${drop !== 1 ? 's' : ''}. ${colInfo}.`)
-          break
-        }
-        case 'r': case 'R': {
-          const p = currentRef.current
-          announcePolite(
-            `Puntos: ${scoreRef.current}. Líneas: ${linesRef.current}. Nivel: ${levelRef.current}. ` +
-            (p ? `Pieza: ${PIECE_NAMES[p.type]}, columna ${p.x + 1}.` : '')
-          )
-          break
-        }
+        case 'e': case 'E': e.preventDefault(); scanBoard(); break
+        case 'r': case 'R': readState(); break
         case 'h': case 'H':
           announcePolite(INSTRUCTIONS)
           break
@@ -508,7 +559,7 @@ export default function TetrisPage() {
 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [phase, syncPhase])
+  }, [phase, syncPhase]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Paused controls
   useEffect(() => {
@@ -519,11 +570,13 @@ export default function TetrisPage() {
         syncPhase('playing')
         announcePolite('Reanudado.')
         rafRef.current = requestAnimationFrame(tick)
-      }
+      } else if (e.key === 'e' || e.key === 'E') scanBoard()
+      else if (e.key === 'r' || e.key === 'R') readState()
+      else if (e.key === 'h' || e.key === 'H') announcePolite(INSTRUCTIONS)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [phase, syncPhase, tick])
+  }, [phase, syncPhase, tick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleSave() {
     const result = await saveScore('tetris', scoreRef.current)
@@ -574,11 +627,15 @@ export default function TetrisPage() {
     <GameShell title="Tetris" instructions={INSTRUCTIONS} score={score} disableKeyShortcuts>
       <div className="space-y-3">
         {phase === 'paused' && (
-          <p role="status" className="text-center text-[#ffd700] font-bold tracking-widest">
+          <p className="text-center text-[#ffd700] font-bold tracking-widest">
             — PAUSADO — Pulsa P para continuar
           </p>
         )}
-        <GameArea label="Tetris, zona de juego. Flechas izquierda y derecha para mover, flecha arriba o X para rotar, flecha abajo para bajar, Espacio para dejar caer, P para pausa, R para el estado." className="space-y-3">
+        <GameArea
+          label="Tetris, zona de juego. Flechas izquierda y derecha para mover, flecha arriba o X para rotar, flecha abajo para bajar, Espacio para dejar caer, P para pausa, R para el estado."
+          onLeave={() => pauseGame('Juego en pausa. Para seguir, vuelve a la zona de juego con el tabulador y pulsa P.')}
+          className="space-y-3"
+        >
           <canvas
             ref={canvasRef}
             width={W}
