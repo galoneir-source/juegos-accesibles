@@ -19,6 +19,7 @@ export default function GameArea({
   label,
   className = '',
   escapeLeaves = true,
+  onLeave,
   children,
 }: {
   // Nombre del juego y sus teclas: es lo que lee el lector al entrar.
@@ -27,6 +28,8 @@ export default function GameArea({
   // false en los juegos que usan Escape para jugar (el Solitario la usa para
   // cancelar la selección): entonces Escape les llega a ellos.
   escapeLeaves?: boolean
+  // Se llama al salir con Escape (el Tetris se pone en pausa).
+  onLeave?: () => void
   children: React.ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -57,6 +60,7 @@ export default function GameArea({
     if (!title) return
     if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1')
     title.focus()
+    onLeave?.()
   }
 
   return (

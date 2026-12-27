@@ -6,6 +6,8 @@ import Button from '@/components/ui/Button'
 import { announceAssertive, announcePolite } from '@/lib/announce'
 import { audio } from '@/lib/audio'
 import { saveScore } from '@/app/actions/scores'
+import { The, One, expandDirection, isDirection, isHelp, the, toThe } from '@/lib/adventure'
+import { handleRadioKeys } from '@/lib/radio-group'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -25,6 +27,7 @@ interface ClassDef {
 interface ItemDef { id: string; name: string; desc: string }
 
 interface Room {
+  visited?: boolean  // ya dio sus 5 puntos por entrar
   description: string
   exits: Partial<Record<Direction, number>>
   lockedExits: Partial<Record<Direction, boolean>>
@@ -410,7 +413,6 @@ export default function AventuraEspacioPage() {
     )
     const msg = `${room.description} Salidas: ${dirs.join(', ')}.`
     addHist('scene', msg)
-    announcePolite(msg)
   }
 
   function doAutoSave() {
@@ -434,7 +436,8 @@ export default function AventuraEspacioPage() {
     prevIdRef.current = roomIdRef.current
     roomIdRef.current = id
     const room = worldRef.current[id]
-    syncScore(scoreRef.current + 5)
+    if (!room.visited && !room.cleared) syncScore(scoreRef.current + 5)
+    room.visited = true
     describeRoom(room)
     if (room.cleared) return
     if (room.event !== 'item') room.cleared = true
@@ -449,7 +452,6 @@ export default function AventuraEspacioPage() {
           `Escribe "atacar"${classRef.current === 'ingeniero' ? ' o "hackear"' : ''}. No puedes huir.`
         )
         audio.incorrect()
-        announceAssertive('¡Jefe final! El Vórtex Primario te ataca.')
         break
       }
 
@@ -457,7 +459,6 @@ export default function AventuraEspacioPage() {
         const n = room.narrative!
         syncScore(scoreRef.current + n.reward)
         addHist('narrative', `${n.text} (+${n.reward} puntos)`)
-        announcePolite(n.text)
         break
       }
 
@@ -467,8 +468,8 @@ export default function AventuraEspacioPage() {
         syncHealth(hp)
         addHist('bad', `Trampa — ${desc} Pierdes ${damage} de vida. Vida: ${hp}/${maxHpRef.current}.`)
         audio.incorrect()
-        announceAssertive(`Trampa. Pierdes ${damage} de vida. Vida: ${hp}.`)
         if (hp <= 0) {
+          announceAssertive(`Trampa. Pierdes ${damage} de vida. Fin del juego.`)
           addHist('bad', 'Has muerto. Fin de la misión.')
           audio.gameOver()
           deleteSave(); setHasSaveData(false)
@@ -484,7 +485,6 @@ export default function AventuraEspacioPage() {
         syncScore(scoreRef.current + total)
         addHist('ok', `Recompensa — ${desc} +${total} puntos${bonus ? ` (bonus explorador +${bonus})` : ''}.`)
         audio.correct()
-        announcePolite(`Recompensa encontrada. +${total} puntos.`)
         break
       }
 
@@ -494,7 +494,6 @@ export default function AventuraEspacioPage() {
         syncHealth(hp)
         addHist('ok', `Curación — ${desc} Vida: ${hp}/${maxHpRef.current}.`)
         audio.correct()
-        announcePolite(`Te curas. Vida: ${hp}.`)
         break
       }
 
@@ -503,17 +502,15 @@ export default function AventuraEspacioPage() {
         const ae: ActiveEnemy = { ...e, maxHp: e.hp, isBoss: false }
         enemyRef.current = ae; inCombat.current = true; setEnemy(ae)
         addHist('combat',
-          `Un ${e.name} te intercepta. Vida enemiga: ${e.hp}/${e.hp}. ` +
+          `${One(e.name)} te intercepta. Vida enemiga: ${e.hp}/${e.hp}. ` +
           `Escribe "atacar"${classRef.current === 'ingeniero' ? ', "hackear"' : ''} o "huir".`
         )
         audio.incorrect()
-        announceAssertive(`Combate. Un ${e.name} te ataca.`)
         break
       }
 
       case 'item': {
         addHist('item', `Ves en el suelo: ${room.item!.name}. ${room.item!.desc} Escribe "tomar" para recogerlo.`)
-        announcePolite(`Objeto: ${room.item!.name}. Escribe tomar.`)
         break
       }
     }
@@ -532,7 +529,7 @@ export default function AventuraEspacioPage() {
         syncScore(scoreRef.current + bonus)
         inCombat.current = false; enemyRef.current = null; setEnemy(null)
         addHist('ok',
-          `¡Destruyes al ${e.name}! La estación recupera la calma. ` +
+          `¡Destruyes ${toThe(e.name)}! La estación recupera la calma. ` +
           `+${e.reward} puntos. Bonus de vida: +${bonus} puntos.`
         )
         audio.start()
@@ -541,7 +538,7 @@ export default function AventuraEspacioPage() {
         goPhase('won')
         return true
       }
-      addHist('ok', `Derrotas al ${e.name}. +${e.reward} puntos.`)
+      addHist('ok', `Derrotas ${toThe(e.name)}. +${e.reward} puntos.`)
       audio.correct()
       if (Math.random() < 0.3) {
         const heal = 25
@@ -549,7 +546,6 @@ export default function AventuraEspacioPage() {
         addHist('ok', `Entre sus restos encuentras un kit de emergencia. +${heal} de vida. Vida: ${healthRef.current}/${maxHpRef.current}.`)
       }
       inCombat.current = false; enemyRef.current = null; setEnemy(null)
-      announceAssertive(`${e.name} derrotado.`)
       describeRoom(worldRef.current[roomIdRef.current])
       return true
     }
@@ -563,15 +559,14 @@ export default function AventuraEspacioPage() {
     enemyRef.current = updated; setEnemy(updated); syncHealth(playerHp)
 
     addHist('combat',
-      `Le haces ${dmg} de daño al ${e.name} (vida: ${enemyHp}/${e.maxHp}). ` +
-      `El ${e.name} te hace ${received} de daño${shieldNote}. Tu vida: ${playerHp}/${maxHpRef.current}.`
+      `Le haces ${dmg} de daño ${toThe(e.name)} (vida: ${enemyHp}/${e.maxHp}). ` +
+      `${The(e.name)} te hace ${received} de daño${shieldNote}. Tu vida: ${playerHp}/${maxHpRef.current}.`
     )
     audio.click()
-    announcePolite(`Tu vida: ${playerHp}. Vida del ${e.name}: ${enemyHp}.`)
 
     if (playerHp <= 0) {
       inCombat.current = false; enemyRef.current = null; setEnemy(null)
-      addHist('bad', `El ${e.name} te da el golpe final. Has muerto.`)
+      addHist('bad', `${The(e.name)} te da el golpe final. Has muerto.`)
       audio.gameOver()
       deleteSave(); setHasSaveData(false)
       announceAssertive('Has muerto. Fin del juego.')
@@ -593,9 +588,8 @@ export default function AventuraEspacioPage() {
       }
       inCombat.current = false; enemyRef.current = null; setEnemy(null)
       syncScore(Math.max(0, scoreRef.current - 5))
-      addHist('bad', `Huyes del combate con el ${e.name}. -5 puntos.`)
+      addHist('bad', `Huyes del combate con ${the(e.name)}. -5 puntos.`)
       audio.incorrect()
-      announcePolite('Huiste del combate.')
       const prev = prevIdRef.current
       if (prev !== null) { roomIdRef.current = prev; describeRoom(worldRef.current[prev]) }
       return
@@ -623,7 +617,7 @@ export default function AventuraEspacioPage() {
       const dmgRaw = base + Math.floor(Math.random() * 11)
       const dmg = e.isBoss && hasPistola ? dmgRaw * 2 : dmgRaw
       const gunNote = e.isBoss && hasPistola ? ` (pistola ×2 vs Vórtex: ${dmg})` : ''
-      addHist('combat', `Atacas al ${e.name} con ${dmg} de daño${gunNote}.`)
+      addHist('combat', `Atacas ${toThe(e.name)} con ${dmg} de daño${gunNote}.`)
       resolveAttack(dmg, e)
       return
     }
@@ -638,10 +632,12 @@ export default function AventuraEspacioPage() {
 
   function processCommand(raw: string) {
     if (phaseRef.current !== 'playing') return
-    const cmd = normalize(raw)
+    const cmd = expandDirection(normalize(raw))
     addHist('cmd', `> ${raw}`)
     cmdHistRef.current.unshift(raw)
     setHistIdx(-1)
+
+    if (isHelp(cmd)) { addHist('ok', INSTRUCTIONS); return }
 
     if (inCombat.current) { handleCombat(cmd); doAutoSave(); return }
 
@@ -655,7 +651,7 @@ export default function AventuraEspacioPage() {
         ? ` · Hackeo disponible en ${magicCdRef.current} turno${magicCdRef.current > 1 ? 's' : ''}`
         : ''
       const msg = `Vida: ${healthRef.current}/${maxHpRef.current}. Puntos: ${scoreRef.current}. Objetos: ${items}.${cdNote}`
-      addHist('ok', msg); announcePolite(msg); return
+      addHist('ok', msg); return
     }
 
     if (/^(escanear|scan|explorar)$/.test(cmd)) {
@@ -670,7 +666,7 @@ export default function AventuraEspacioPage() {
         return `${d}: ${label}${locked}`
       })
       const msg = `Escaneo: ${lines.join('. ')}.`
-      addHist('ok', msg); announcePolite(msg); return
+      addHist('ok', msg); return
     }
 
     if (/^(tomar|recoger|coger|agarrar|t)$/.test(cmd)) {
@@ -682,7 +678,7 @@ export default function AventuraEspacioPage() {
       room.cleared = true; room.item = undefined
       syncInventory([...inventoryRef.current, item.id])
       addHist('ok', `Recoges: ${item.name}. ${item.desc}`)
-      audio.correct(); announcePolite(`Recogiste ${item.name}.`)
+      audio.correct()
       doAutoSave(); return
     }
 
@@ -696,7 +692,7 @@ export default function AventuraEspacioPage() {
         syncHealth(hp)
         syncInventory(inventoryRef.current.filter(i => i !== 'kit'))
         addHist('ok', `Usas el kit médico. +50 de vida. Vida: ${hp}/${maxHpRef.current}.`)
-        audio.correct(); announcePolite(`Usas el kit médico. Vida: ${hp}.`)
+        audio.correct()
         doAutoSave(); return
       }
       addHist('bad', 'La pistola y el escudo se usan automáticamente en combate.'); return
@@ -705,6 +701,9 @@ export default function AventuraEspacioPage() {
     const go = cmd.match(/^(?:ir|go|caminar)\s+(?:al?\s+)?(.+)$/)
     if (go) {
       const dir = go[1].trim() as Direction
+      if (!isDirection(dir)) {
+        addHist('bad', `No conozco la dirección «${dir}». Puedes ir al norte, sur, este u oeste.`); audio.incorrect(); return
+      }
       const room = worldRef.current[roomIdRef.current]
       const dest = room.exits[dir]
       if (dest === undefined) {
@@ -713,9 +712,7 @@ export default function AventuraEspacioPage() {
       if (room.lockedExits[dir]) {
         if (inventoryRef.current.includes('tarjeta')) {
           room.lockedExits[dir] = false
-          syncInventory(inventoryRef.current.filter(i => i !== 'tarjeta'))
           addHist('ok', `La puerta al ${dir} estaba bloqueada. Usas la tarjeta de acceso para abrirla.`)
-          announcePolite(`Usas la tarjeta para desbloquear la puerta al ${dir}.`)
         } else {
           addHist('bad', `La puerta al ${dir} está bloqueada con seguridad alpha. Necesitas una tarjeta de acceso.`)
           audio.incorrect(); return
@@ -725,7 +722,7 @@ export default function AventuraEspacioPage() {
       doAutoSave(); return
     }
 
-    addHist('bad', 'Comando no reconocido. Prueba: ir norte/sur/este/oeste, mirar, inventario, tomar, usar kit.')
+    addHist('bad', 'Comando no reconocido. Prueba: ir norte/sur/este/oeste, mirar, inventario, tomar, usar kit, ayuda.')
     audio.incorrect()
   }
 
@@ -878,11 +875,12 @@ export default function AventuraEspacioPage() {
     const classes: CharacterClass[] = ['comandante', 'ingeniero', 'explorador']
     return (
       <GameShell title="Aventura Espacial" instructions={INSTRUCTIONS} score={0}>
-        <div className="space-y-6">
+        <div key="selecting" className="space-y-6">
           <h2 className="text-xl text-[#ffd700] text-center">Elige tu clase</h2>
           <div
             className="grid grid-cols-1 sm:grid-cols-3 gap-4"
             role="radiogroup"
+            onKeyDown={handleRadioKeys}
             aria-label="Selecciona clase de personaje"
           >
             {classes.map(cl => {
@@ -893,6 +891,7 @@ export default function AventuraEspacioPage() {
                   key={cl}
                   role="radio"
                   aria-checked={sel}
+                  tabIndex={sel ? 0 : -1}
                   onClick={() => setSelectedClass(cl)}
                   className={`p-4 rounded-lg border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd700] cursor-pointer ${
                     sel ? 'border-[#ffd700] bg-[#1a1a1a]' : 'border-[#333] bg-[#111] hover:border-[#555]'
@@ -976,7 +975,6 @@ export default function AventuraEspacioPage() {
           {enemy && (
             <span
               className="text-[#f97316] font-medium"
-              aria-live="polite"
             >
               <span className="sr-only">En combate contra {enemy.name}, vida {enemy.hp} de {enemy.maxHp}</span>
               <span aria-hidden="true">{enemy.name}: {enemy.hp}/{enemy.maxHp}</span>

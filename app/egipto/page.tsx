@@ -6,6 +6,8 @@ import Button from '@/components/ui/Button'
 import { announceAssertive, announcePolite } from '@/lib/announce'
 import { audio } from '@/lib/audio'
 import { saveScore } from '@/app/actions/scores'
+import { The, One, expandDirection, isDirection, isHelp, the, toThe } from '@/lib/adventure'
+import { handleRadioKeys } from '@/lib/radio-group'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -25,6 +27,7 @@ interface ClassDef {
 interface ItemDef { id: string; name: string; desc: string }
 
 interface Room {
+  visited?: boolean  // ya dio sus 5 puntos por entrar
   description: string
   exits: Partial<Record<Direction, number>>
   lockedExits: Partial<Record<Direction, boolean>>
@@ -417,7 +420,6 @@ export default function EgiptoPage() {
     )
     const msg = `${room.description} Salidas: ${dirs.join(', ')}.`
     addHist('scene', msg)
-    announcePolite(msg)
   }
 
   function doAutoSave() {
@@ -441,7 +443,8 @@ export default function EgiptoPage() {
     prevIdRef.current = roomIdRef.current
     roomIdRef.current = id
     const room = worldRef.current[id]
-    syncScore(scoreRef.current + 5)
+    if (!room.visited && !room.cleared) syncScore(scoreRef.current + 5)
+    room.visited = true
     describeRoom(room)
     if (room.cleared) return
     if (room.event !== 'item') room.cleared = true
@@ -456,7 +459,6 @@ export default function EgiptoPage() {
           `Escribe "atacar"${classRef.current === 'sacerdote' ? ' o "invocar ra"' : ''}. No puedes huir.`
         )
         audio.incorrect()
-        announceAssertive('¡Jefe final! El faraón Amenhotep III te ataca.')
         break
       }
 
@@ -464,7 +466,6 @@ export default function EgiptoPage() {
         const n = room.narrative!
         syncScore(scoreRef.current + n.reward)
         addHist('narrative', `${n.text} (+${n.reward} puntos)`)
-        announcePolite(n.text)
         break
       }
 
@@ -474,8 +475,8 @@ export default function EgiptoPage() {
         syncHealth(hp)
         addHist('bad', `Trampa — ${desc} Pierdes ${damage} de vida. Vida: ${hp}/${maxHpRef.current}.`)
         audio.incorrect()
-        announceAssertive(`Trampa. Pierdes ${damage} de vida. Vida: ${hp}.`)
         if (hp <= 0) {
+          announceAssertive(`Trampa. Pierdes ${damage} de vida. Fin del juego.`)
           addHist('bad', 'Has muerto. La maldición del faraón se ha cumplido.')
           audio.gameOver()
           deleteSave(); setHasSaveData(false)
@@ -491,7 +492,6 @@ export default function EgiptoPage() {
         syncScore(scoreRef.current + total)
         addHist('ok', `Tesoro — ${desc} +${total} puntos${bonus ? ` (bonus ladrón +${bonus})` : ''}.`)
         audio.correct()
-        announcePolite(`Tesoro encontrado. +${total} puntos.`)
         break
       }
 
@@ -501,7 +501,6 @@ export default function EgiptoPage() {
         syncHealth(hp)
         addHist('ok', `Curación — ${desc} Vida: ${hp}/${maxHpRef.current}.`)
         audio.correct()
-        announcePolite(`Te curas. Vida: ${hp}.`)
         break
       }
 
@@ -510,17 +509,15 @@ export default function EgiptoPage() {
         const ae: ActiveEnemy = { ...e, maxHp: e.hp, isBoss: false }
         enemyRef.current = ae; inCombat.current = true; setEnemy(ae)
         addHist('combat',
-          `Un ${e.name} surge de las sombras. Vida: ${e.hp}/${e.hp}. ` +
+          `${One(e.name)} surge de las sombras. Vida: ${e.hp}/${e.hp}. ` +
           `Escribe "atacar"${classRef.current === 'sacerdote' ? ', "invocar ra"' : ''} o "huir".`
         )
         audio.incorrect()
-        announceAssertive(`Combate. Un ${e.name} te ataca.`)
         break
       }
 
       case 'item': {
         addHist('item', `Ves en el suelo: ${room.item!.name}. ${room.item!.desc} Escribe "tomar" para recogerlo.`)
-        announcePolite(`Objeto: ${room.item!.name}. Escribe tomar.`)
         break
       }
     }
@@ -539,7 +536,7 @@ export default function EgiptoPage() {
         syncScore(scoreRef.current + bonus)
         inCombat.current = false; enemyRef.current = null; setEnemy(null)
         addHist('ok',
-          `¡Derrotas al ${e.name}! Su espíritu se disuelve en polvo dorado y la maldición se rompe. ` +
+          `¡Derrotas ${toThe(e.name)}! Su espíritu se disuelve en polvo dorado y la maldición se rompe. ` +
           `+${e.reward} puntos. Bonus de vida: +${bonus} puntos.`
         )
         audio.start()
@@ -548,7 +545,7 @@ export default function EgiptoPage() {
         goPhase('won')
         return true
       }
-      addHist('ok', `Derrotas al ${e.name}. +${e.reward} puntos.`)
+      addHist('ok', `Derrotas ${toThe(e.name)}. +${e.reward} puntos.`)
       audio.correct()
       if (Math.random() < 0.3) {
         const heal = 25
@@ -556,7 +553,6 @@ export default function EgiptoPage() {
         addHist('ok', `Entre sus vendajes encuentras un vial de aceite sagrado. +${heal} de vida. Vida: ${healthRef.current}/${maxHpRef.current}.`)
       }
       inCombat.current = false; enemyRef.current = null; setEnemy(null)
-      announceAssertive(`${e.name} derrotado.`)
       describeRoom(worldRef.current[roomIdRef.current])
       return true
     }
@@ -570,15 +566,14 @@ export default function EgiptoPage() {
     enemyRef.current = updated; setEnemy(updated); syncHealth(playerHp)
 
     addHist('combat',
-      `Le haces ${dmg} de daño al ${e.name} (vida: ${enemyHp}/${e.maxHp}). ` +
-      `El ${e.name} te hace ${received} de daño${shieldNote}. Tu vida: ${playerHp}/${maxHpRef.current}.`
+      `Le haces ${dmg} de daño ${toThe(e.name)} (vida: ${enemyHp}/${e.maxHp}). ` +
+      `${The(e.name)} te hace ${received} de daño${shieldNote}. Tu vida: ${playerHp}/${maxHpRef.current}.`
     )
     audio.click()
-    announcePolite(`Tu vida: ${playerHp}. Vida del ${e.name}: ${enemyHp}.`)
 
     if (playerHp <= 0) {
       inCombat.current = false; enemyRef.current = null; setEnemy(null)
-      addHist('bad', `El ${e.name} te da el golpe final. La maldición del faraón te reclama.`)
+      addHist('bad', `${The(e.name)} te da el golpe final. La maldición del faraón te reclama.`)
       audio.gameOver()
       deleteSave(); setHasSaveData(false)
       announceAssertive('Has muerto. Fin del juego.')
@@ -600,9 +595,8 @@ export default function EgiptoPage() {
       }
       inCombat.current = false; enemyRef.current = null; setEnemy(null)
       syncScore(Math.max(0, scoreRef.current - 5))
-      addHist('bad', `Huyes del combate con el ${e.name}. -5 puntos.`)
+      addHist('bad', `Huyes del combate con ${the(e.name)}. -5 puntos.`)
       audio.incorrect()
-      announcePolite('Huiste del combate.')
       const prev = prevIdRef.current
       if (prev !== null) { roomIdRef.current = prev; describeRoom(worldRef.current[prev]) }
       return
@@ -630,7 +624,7 @@ export default function EgiptoPage() {
       const dmgRaw = base + Math.floor(Math.random() * 11)
       const dmg = e.isBoss && hasKhopesh ? dmgRaw * 2 : dmgRaw
       const khopeshNote = e.isBoss && hasKhopesh ? ` (khopesh ×2 vs faraón: ${dmg})` : ''
-      addHist('combat', `Atacas al ${e.name} con ${dmg} de daño${khopeshNote}.`)
+      addHist('combat', `Atacas ${toThe(e.name)} con ${dmg} de daño${khopeshNote}.`)
       resolveAttack(dmg, e)
       return
     }
@@ -645,10 +639,12 @@ export default function EgiptoPage() {
 
   function processCommand(raw: string) {
     if (phaseRef.current !== 'playing') return
-    const cmd = normalize(raw)
+    const cmd = expandDirection(normalize(raw))
     addHist('cmd', `> ${raw}`)
     cmdHistRef.current.unshift(raw)
     setHistIdx(-1)
+
+    if (isHelp(cmd)) { addHist('ok', INSTRUCTIONS); return }
 
     if (inCombat.current) { handleCombat(cmd); doAutoSave(); return }
 
@@ -662,7 +658,7 @@ export default function EgiptoPage() {
         ? ` · Invocación disponible en ${magicCdRef.current} turno${magicCdRef.current > 1 ? 's' : ''}`
         : ''
       const msg = `Vida: ${healthRef.current}/${maxHpRef.current}. Puntos: ${scoreRef.current}. Objetos: ${items}.${cdNote}`
-      addHist('ok', msg); announcePolite(msg); return
+      addHist('ok', msg); return
     }
 
     if (/^(acechar|acecho|explorar|escanear|scout)$/.test(cmd)) {
@@ -677,7 +673,7 @@ export default function EgiptoPage() {
         return `${d}: ${label}${locked}`
       })
       const msg = `Acecho: ${lines.join('. ')}.`
-      addHist('ok', msg); announcePolite(msg); return
+      addHist('ok', msg); return
     }
 
     if (/^(tomar|recoger|coger|agarrar|t)$/.test(cmd)) {
@@ -689,7 +685,7 @@ export default function EgiptoPage() {
       room.cleared = true; room.item = undefined
       syncInventory([...inventoryRef.current, item.id])
       addHist('ok', `Recoges: ${item.name}. ${item.desc}`)
-      audio.correct(); announcePolite(`Recogiste ${item.name}.`)
+      audio.correct()
       doAutoSave(); return
     }
 
@@ -704,7 +700,7 @@ export default function EgiptoPage() {
         syncHealth(hp)
         syncInventory(inventoryRef.current.filter(i => i !== 'elixir'))
         addHist('ok', `Usas el elixir de mirra. +50 de vida. Vida: ${hp}/${maxHpRef.current}.`)
-        audio.correct(); announcePolite(`Usas el elixir. Vida: ${hp}.`)
+        audio.correct()
         doAutoSave(); return
       }
       addHist('bad', 'El khopesh y el pectoral se usan automáticamente en combate.'); return
@@ -713,6 +709,9 @@ export default function EgiptoPage() {
     const go = cmd.match(/^(?:ir|go|caminar|avanzar|entrar)\s+(?:al?\s+)?(.+)$/)
     if (go) {
       const dir = go[1].trim() as Direction
+      if (!isDirection(dir)) {
+        addHist('bad', `No conozco la dirección «${dir}». Puedes ir al norte, sur, este u oeste.`); audio.incorrect(); return
+      }
       const room = worldRef.current[roomIdRef.current]
       const dest = room.exits[dir]
       if (dest === undefined) {
@@ -721,9 +720,7 @@ export default function EgiptoPage() {
       if (room.lockedExits[dir]) {
         if (inventoryRef.current.includes('escarabajo')) {
           room.lockedExits[dir] = false
-          syncInventory(inventoryRef.current.filter(i => i !== 'escarabajo'))
           addHist('ok', `La puerta al ${dir} estaba sellada por la maldición. El escarabajo de jade rompe el sello.`)
-          announcePolite(`Usas el escarabajo de jade para romper el sello al ${dir}.`)
         } else {
           addHist('bad', `La puerta al ${dir} está sellada con la maldición del faraón. Necesitas el escarabajo de jade.`)
           audio.incorrect(); return
@@ -733,7 +730,7 @@ export default function EgiptoPage() {
       doAutoSave(); return
     }
 
-    addHist('bad', 'Comando no reconocido. Prueba: ir norte/sur/este/oeste, mirar, inventario, tomar, usar elixir.')
+    addHist('bad', 'Comando no reconocido. Prueba: ir norte/sur/este/oeste, mirar, inventario, tomar, usar elixir, ayuda.')
     audio.incorrect()
   }
 
@@ -886,11 +883,12 @@ export default function EgiptoPage() {
     const classes: CharacterClass[] = ['arqueologa', 'sacerdote', 'ladron']
     return (
       <GameShell title="La Maldición del Faraón" instructions={INSTRUCTIONS} score={0}>
-        <div className="space-y-6">
+        <div key="selecting" className="space-y-6">
           <h2 className="text-xl text-[#ffd700] text-center">Elige tu clase</h2>
           <div
             className="grid grid-cols-1 sm:grid-cols-3 gap-4"
             role="radiogroup"
+            onKeyDown={handleRadioKeys}
             aria-label="Selecciona clase de personaje"
           >
             {classes.map(cl => {
@@ -901,6 +899,7 @@ export default function EgiptoPage() {
                   key={cl}
                   role="radio"
                   aria-checked={sel}
+                  tabIndex={sel ? 0 : -1}
                   onClick={() => setSelectedClass(cl)}
                   className={`p-4 rounded-lg border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd700] cursor-pointer ${
                     sel ? 'border-[#ffd700] bg-[#1a1a1a]' : 'border-[#333] bg-[#111] hover:border-[#555]'
@@ -984,7 +983,6 @@ export default function EgiptoPage() {
           {enemy && (
             <span
               className="text-[#f97316] font-medium"
-              aria-live="polite"
             >
               <span className="sr-only">En combate contra {enemy.name}, vida {enemy.hp} de {enemy.maxHp}</span>
               <span aria-hidden="true">{enemy.name}: {enemy.hp}/{enemy.maxHp}</span>

@@ -6,6 +6,8 @@ import Button from '@/components/ui/Button'
 import { announceAssertive, announcePolite } from '@/lib/announce'
 import { audio } from '@/lib/audio'
 import { saveScore } from '@/app/actions/scores'
+import { The, One, expandDirection, isDirection, isHelp, the, toThe } from '@/lib/adventure'
+import { handleRadioKeys } from '@/lib/radio-group'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -25,6 +27,7 @@ interface ClassDef {
 interface ItemDef { id: string; name: string; desc: string }
 
 interface Room {
+  visited?: boolean  // ya dio sus 5 puntos por entrar
   description: string
   exits: Partial<Record<Direction, number>>
   lockedExits: Partial<Record<Direction, boolean>>
@@ -421,7 +424,6 @@ export default function GreciaPage() {
     )
     const msg = `${room.description} Salidas: ${dirs.join(', ')}.`
     addHist('scene', msg)
-    announcePolite(msg)
   }
 
   function doAutoSave() {
@@ -445,7 +447,8 @@ export default function GreciaPage() {
     prevIdRef.current = roomIdRef.current
     roomIdRef.current = id
     const room = worldRef.current[id]
-    syncScore(scoreRef.current + 5)
+    if (!room.visited && !room.cleared) syncScore(scoreRef.current + 5)
+    room.visited = true
     describeRoom(room)
     if (room.cleared) return
     if (room.event !== 'item') room.cleared = true
@@ -460,7 +463,6 @@ export default function GreciaPage() {
           `Escribe "atacar"${classRef.current === 'sacerdotisa' ? ' o "egida"' : ''}. No puedes huir del Titán del Tiempo.`
         )
         audio.incorrect()
-        announceAssertive('¡Jefe final! Cronos, el Titán del Tiempo, te desafía.')
         break
       }
 
@@ -468,7 +470,6 @@ export default function GreciaPage() {
         const n = room.narrative!
         syncScore(scoreRef.current + n.reward)
         addHist('narrative', `${n.text} (+${n.reward} puntos)`)
-        announcePolite(n.text)
         break
       }
 
@@ -478,8 +479,8 @@ export default function GreciaPage() {
         syncHealth(hp)
         addHist('bad', `Trampa — ${desc} Pierdes ${damage} de vida. Vida: ${hp}/${maxHpRef.current}.`)
         audio.incorrect()
-        announceAssertive(`Trampa. Pierdes ${damage} de vida. Vida: ${hp}.`)
         if (hp <= 0) {
+          announceAssertive(`Trampa. Pierdes ${damage} de vida. Fin del juego.`)
           addHist('bad', 'Cronos borra tu historia del tiempo. El Titán ha ganado.')
           audio.gameOver()
           deleteSave(); setHasSaveData(false)
@@ -495,7 +496,6 @@ export default function GreciaPage() {
         syncScore(scoreRef.current + total)
         addHist('ok', `Tesoro — ${desc} +${total} puntos${bonus ? ` (bonus ladrón +${bonus})` : ''}.`)
         audio.correct()
-        announcePolite(`Tesoro encontrado. +${total} puntos.`)
         break
       }
 
@@ -505,7 +505,6 @@ export default function GreciaPage() {
         syncHealth(hp)
         addHist('ok', `Curación — ${desc} Vida: ${hp}/${maxHpRef.current}.`)
         audio.correct()
-        announcePolite(`Te recuperas. Vida: ${hp}.`)
         break
       }
 
@@ -514,17 +513,15 @@ export default function GreciaPage() {
         const ae: ActiveEnemy = { ...e, maxHp: e.hp, isBoss: false }
         enemyRef.current = ae; inCombat.current = true; setEnemy(ae)
         addHist('combat',
-          `Un ${e.name} te bloquea el camino. Vida: ${e.hp}/${e.hp}. ` +
+          `${One(e.name)} te bloquea el camino. Vida: ${e.hp}/${e.hp}. ` +
           `Escribe "atacar"${classRef.current === 'sacerdotisa' ? ', "egida"' : ''} o "huir".`
         )
         audio.incorrect()
-        announceAssertive(`Combate. Un ${e.name} te ataca.`)
         break
       }
 
       case 'item': {
         addHist('item', `Ves en el suelo: ${room.item!.name}. ${room.item!.desc} Escribe "tomar" para recogerlo.`)
-        announcePolite(`Objeto: ${room.item!.name}. Escribe tomar.`)
         break
       }
     }
@@ -543,7 +540,7 @@ export default function GreciaPage() {
         syncScore(scoreRef.current + bonus)
         inCombat.current = false; enemyRef.current = null; setEnemy(null)
         addHist('ok',
-          `¡Derrotas a ${e.name}! Su forma titánica se deshace en el flujo del tiempo mientras emite un rugido eterno. ` +
+          `¡Derrotas ${toThe(e.name)}! Su forma titánica se deshace en el flujo del tiempo mientras emite un rugido eterno. ` +
           `Los dioses del Olimpo celebran tu victoria con rayos de luz. ` +
           `+${e.reward} puntos. Bonus de vida: +${bonus} puntos.`
         )
@@ -553,7 +550,7 @@ export default function GreciaPage() {
         goPhase('won')
         return true
       }
-      addHist('ok', `Derrotas al ${e.name}. +${e.reward} puntos.`)
+      addHist('ok', `Derrotas ${toThe(e.name)}. +${e.reward} puntos.`)
       audio.correct()
       if (Math.random() < 0.3) {
         const heal = 25
@@ -561,7 +558,6 @@ export default function GreciaPage() {
         addHist('ok', `Entre sus pertenencias encuentras hierbas de Asclepio. +${heal} de vida. Vida: ${healthRef.current}/${maxHpRef.current}.`)
       }
       inCombat.current = false; enemyRef.current = null; setEnemy(null)
-      announceAssertive(`${e.name} derrotado.`)
       describeRoom(worldRef.current[roomIdRef.current])
       return true
     }
@@ -575,15 +571,14 @@ export default function GreciaPage() {
     enemyRef.current = updated; setEnemy(updated); syncHealth(playerHp)
 
     addHist('combat',
-      `Le haces ${dmg} de daño al ${e.name} (vida: ${enemyHp}/${e.maxHp}). ` +
-      `El ${e.name} te hace ${received} de daño${peplosNote}. Tu vida: ${playerHp}/${maxHpRef.current}.`
+      `Le haces ${dmg} de daño ${toThe(e.name)} (vida: ${enemyHp}/${e.maxHp}). ` +
+      `${The(e.name)} te hace ${received} de daño${peplosNote}. Tu vida: ${playerHp}/${maxHpRef.current}.`
     )
     audio.click()
-    announcePolite(`Tu vida: ${playerHp}. Vida del ${e.name}: ${enemyHp}.`)
 
     if (playerHp <= 0) {
       inCombat.current = false; enemyRef.current = null; setEnemy(null)
-      addHist('bad', `El ${e.name} te da el golpe definitivo. Tu historia queda borrada del tiempo.`)
+      addHist('bad', `${The(e.name)} te da el golpe definitivo. Tu historia queda borrada del tiempo.`)
       audio.gameOver()
       deleteSave(); setHasSaveData(false)
       announceAssertive('Has caído en el laberinto. Fin del juego.')
@@ -605,9 +600,8 @@ export default function GreciaPage() {
       }
       inCombat.current = false; enemyRef.current = null; setEnemy(null)
       syncScore(Math.max(0, scoreRef.current - 5))
-      addHist('bad', `Te retiras del combate con el ${e.name}. -5 puntos.`)
+      addHist('bad', `Te retiras del combate con ${the(e.name)}. -5 puntos.`)
       audio.incorrect()
-      announcePolite('Te retiraste del combate.')
       const prev = prevIdRef.current
       if (prev !== null) { roomIdRef.current = prev; describeRoom(worldRef.current[prev]) }
       return
@@ -635,7 +629,7 @@ export default function GreciaPage() {
       const dmgRaw = base + Math.floor(Math.random() * 11)
       const dmg = e.isBoss && hasEspada ? dmgRaw * 2 : dmgRaw
       const espadaNote = e.isBoss && hasEspada ? ` (espada ×2 vs Cronos: ${dmg})` : ''
-      addHist('combat', `Atacas al ${e.name} con ${dmg} de daño${espadaNote}.`)
+      addHist('combat', `Atacas ${toThe(e.name)} con ${dmg} de daño${espadaNote}.`)
       resolveAttack(dmg, e)
       return
     }
@@ -650,10 +644,12 @@ export default function GreciaPage() {
 
   function processCommand(raw: string) {
     if (phaseRef.current !== 'playing') return
-    const cmd = normalize(raw)
+    const cmd = expandDirection(normalize(raw))
     addHist('cmd', `> ${raw}`)
     cmdHistRef.current.unshift(raw)
     setHistIdx(-1)
+
+    if (isHelp(cmd)) { addHist('ok', INSTRUCTIONS); return }
 
     if (inCombat.current) { handleCombat(cmd); doAutoSave(); return }
 
@@ -667,7 +663,7 @@ export default function GreciaPage() {
         ? ` · Égida disponible en ${magicCdRef.current} turno${magicCdRef.current > 1 ? 's' : ''}`
         : ''
       const msg = `Vida: ${healthRef.current}/${maxHpRef.current}. Puntos: ${scoreRef.current}. Objetos: ${items}.${cdNote}`
-      addHist('ok', msg); announcePolite(msg); return
+      addHist('ok', msg); return
     }
 
     if (/^(sigilo|acechar|espiar|reconocer|vigilar)$/.test(cmd)) {
@@ -682,7 +678,7 @@ export default function GreciaPage() {
         return `${d}: ${label}${locked}`
       })
       const msg = `Te mueves con sigilo y observas: ${lines.join('. ')}.`
-      addHist('ok', msg); announcePolite(msg); return
+      addHist('ok', msg); return
     }
 
     if (/^(tomar|recoger|coger|agarrar|t)$/.test(cmd)) {
@@ -694,7 +690,7 @@ export default function GreciaPage() {
       room.cleared = true; room.item = undefined
       syncInventory([...inventoryRef.current, item.id])
       addHist('ok', `Recoges: ${item.name}. ${item.desc}`)
-      audio.correct(); announcePolite(`Recogiste ${item.name}.`)
+      audio.correct()
       doAutoSave(); return
     }
 
@@ -709,7 +705,7 @@ export default function GreciaPage() {
         syncHealth(hp)
         syncInventory(inventoryRef.current.filter(i => i !== 'ambrosia'))
         addHist('ok', `Bebes la ambrosía de los dioses. +50 de vida. Vida: ${hp}/${maxHpRef.current}.`)
-        audio.correct(); announcePolite(`Usas la ambrosía. Vida: ${hp}.`)
+        audio.correct()
         doAutoSave(); return
       }
       addHist('bad', 'La espada y el peplos se usan automáticamente en combate.'); return
@@ -718,6 +714,9 @@ export default function GreciaPage() {
     const go = cmd.match(/^(?:ir|go|avanzar|entrar|moverme?|acceder)\s+(?:al?\s+)?(.+)$/)
     if (go) {
       const dir = go[1].trim() as Direction
+      if (!isDirection(dir)) {
+        addHist('bad', `No conozco la dirección «${dir}». Puedes ir al norte, sur, este u oeste.`); audio.incorrect(); return
+      }
       const room = worldRef.current[roomIdRef.current]
       const dest = room.exits[dir]
       if (dest === undefined) {
@@ -726,9 +725,7 @@ export default function GreciaPage() {
       if (room.lockedExits[dir]) {
         if (inventoryRef.current.includes('sello')) {
           room.lockedExits[dir] = false
-          syncInventory(inventoryRef.current.filter(i => i !== 'sello'))
           addHist('ok', `El paso al ${dir} estaba custodiado por guardianes divinos. El Sello del Olimpo los disuelve y el paso queda libre.`)
-          announcePolite(`Usas el sello para abrir el paso al ${dir}.`)
         } else {
           addHist('bad', `El paso al ${dir} está custodiado por guardianes del Olimpo. Necesitas el Sello del Olimpo para cruzar.`)
           audio.incorrect(); return
@@ -738,7 +735,7 @@ export default function GreciaPage() {
       doAutoSave(); return
     }
 
-    addHist('bad', 'Comando no reconocido. Prueba: ir norte/sur/este/oeste, mirar, inventario, tomar, usar ambrosía.')
+    addHist('bad', 'Comando no reconocido. Prueba: ir norte/sur/este/oeste, mirar, inventario, tomar, usar ambrosía, ayuda.')
     audio.incorrect()
   }
 
@@ -892,11 +889,12 @@ export default function GreciaPage() {
     const classes: CharacterClass[] = ['heroe', 'sacerdotisa', 'ladron']
     return (
       <GameShell title="Las Puertas del Olimpo" instructions={INSTRUCTIONS} score={0}>
-        <div className="space-y-6">
+        <div key="selecting" className="space-y-6">
           <h2 className="text-xl text-[#ffd700] text-center">Elige tu clase</h2>
           <div
             className="grid grid-cols-1 sm:grid-cols-3 gap-4"
             role="radiogroup"
+            onKeyDown={handleRadioKeys}
             aria-label="Selecciona clase de personaje"
           >
             {classes.map(cl => {
@@ -907,6 +905,7 @@ export default function GreciaPage() {
                   key={cl}
                   role="radio"
                   aria-checked={sel}
+                  tabIndex={sel ? 0 : -1}
                   onClick={() => setSelectedClass(cl)}
                   className={`p-4 rounded-lg border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd700] cursor-pointer ${
                     sel ? 'border-[#ffd700] bg-[#1a1a1a]' : 'border-[#333] bg-[#111] hover:border-[#555]'
@@ -990,7 +989,6 @@ export default function GreciaPage() {
           {enemy && (
             <span
               className="text-[#f97316] font-medium"
-              aria-live="polite"
             >
               <span className="sr-only">En combate contra {enemy.name}, vida {enemy.hp} de {enemy.maxHp}</span>
               <span aria-hidden="true">{enemy.name}: {enemy.hp}/{enemy.maxHp}</span>

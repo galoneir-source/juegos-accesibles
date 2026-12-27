@@ -6,6 +6,8 @@ import Button from '@/components/ui/Button'
 import { announceAssertive, announcePolite } from '@/lib/announce'
 import { audio } from '@/lib/audio'
 import { saveScore } from '@/app/actions/scores'
+import { The, One, expandDirection, isDirection, isHelp, the, toThe } from '@/lib/adventure'
+import { handleRadioKeys } from '@/lib/radio-group'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -25,6 +27,7 @@ interface ClassDef {
 interface ItemDef { id: string; name: string; desc: string }
 
 interface Room {
+  visited?: boolean  // ya dio sus 5 puntos por entrar
   description: string
   exits: Partial<Record<Direction, number>>
   lockedExits: Partial<Record<Direction, boolean>>
@@ -417,7 +420,6 @@ export default function VikingosPage() {
     )
     const msg = `${room.description} Salidas: ${dirs.join(', ')}.`
     addHist('scene', msg)
-    announcePolite(msg)
   }
 
   function doAutoSave() {
@@ -441,7 +443,8 @@ export default function VikingosPage() {
     prevIdRef.current = roomIdRef.current
     roomIdRef.current = id
     const room = worldRef.current[id]
-    syncScore(scoreRef.current + 5)
+    if (!room.visited && !room.cleared) syncScore(scoreRef.current + 5)
+    room.visited = true
     describeRoom(room)
     if (room.cleared) return
     if (room.event !== 'item') room.cleared = true
@@ -456,7 +459,6 @@ export default function VikingosPage() {
           `Escribe "atacar"${classRef.current === 'escaldo' ? ' o "runas"' : ''}. No puedes huir del Jarl.`
         )
         audio.incorrect()
-        announceAssertive('¡Jefe final! El Jarl Haraldur te desafía.')
         break
       }
 
@@ -464,7 +466,6 @@ export default function VikingosPage() {
         const n = room.narrative!
         syncScore(scoreRef.current + n.reward)
         addHist('narrative', `${n.text} (+${n.reward} puntos)`)
-        announcePolite(n.text)
         break
       }
 
@@ -474,8 +475,8 @@ export default function VikingosPage() {
         syncHealth(hp)
         addHist('bad', `Trampa — ${desc} Pierdes ${damage} de vida. Vida: ${hp}/${maxHpRef.current}.`)
         audio.incorrect()
-        announceAssertive(`Trampa. Pierdes ${damage} de vida. Vida: ${hp}.`)
         if (hp <= 0) {
+          announceAssertive(`Trampa. Pierdes ${damage} de vida. Fin del juego.`)
           addHist('bad', 'Has muerto. Tu saga queda sin terminar.')
           audio.gameOver()
           deleteSave(); setHasSaveData(false)
@@ -491,7 +492,6 @@ export default function VikingosPage() {
         syncScore(scoreRef.current + total)
         addHist('ok', `Tesoro — ${desc} +${total} puntos${bonus ? ` (bonus berserker +${bonus})` : ''}.`)
         audio.correct()
-        announcePolite(`Tesoro encontrado. +${total} puntos.`)
         break
       }
 
@@ -501,7 +501,6 @@ export default function VikingosPage() {
         syncHealth(hp)
         addHist('ok', `Curación — ${desc} Vida: ${hp}/${maxHpRef.current}.`)
         audio.correct()
-        announcePolite(`Te curas. Vida: ${hp}.`)
         break
       }
 
@@ -510,17 +509,15 @@ export default function VikingosPage() {
         const ae: ActiveEnemy = { ...e, maxHp: e.hp, isBoss: false }
         enemyRef.current = ae; inCombat.current = true; setEnemy(ae)
         addHist('combat',
-          `Un ${e.name} te corta el paso con acero en mano. Vida: ${e.hp}/${e.hp}. ` +
+          `${One(e.name)} te corta el paso con acero en mano. Vida: ${e.hp}/${e.hp}. ` +
           `Escribe "atacar"${classRef.current === 'escaldo' ? ', "runas"' : ''} o "huir".`
         )
         audio.incorrect()
-        announceAssertive(`Combate. Un ${e.name} te ataca.`)
         break
       }
 
       case 'item': {
         addHist('item', `Ves en el suelo: ${room.item!.name}. ${room.item!.desc} Escribe "tomar" para recogerlo.`)
-        announcePolite(`Objeto: ${room.item!.name}. Escribe tomar.`)
         break
       }
     }
@@ -539,7 +536,7 @@ export default function VikingosPage() {
         syncScore(scoreRef.current + bonus)
         inCombat.current = false; enemyRef.current = null; setEnemy(null)
         addHist('ok',
-          `¡Derrotas a ${e.name}! Cae de rodillas y su hacha maldita se fragmenta en polvo negro. La maldición de Loki se disipa. ` +
+          `¡Derrotas ${toThe(e.name)}! Cae de rodillas y su hacha maldita se fragmenta en polvo negro. La maldición de Loki se disipa. ` +
           `+${e.reward} puntos. Bonus de vida: +${bonus} puntos.`
         )
         audio.start()
@@ -548,7 +545,7 @@ export default function VikingosPage() {
         goPhase('won')
         return true
       }
-      addHist('ok', `Derrotas al ${e.name}. +${e.reward} puntos.`)
+      addHist('ok', `Derrotas ${toThe(e.name)}. +${e.reward} puntos.`)
       audio.correct()
       if (Math.random() < 0.3) {
         const heal = 25
@@ -556,7 +553,6 @@ export default function VikingosPage() {
         addHist('ok', `Entre sus pertenencias encuentras un frasco de hidromiel medicinal. +${heal} de vida. Vida: ${healthRef.current}/${maxHpRef.current}.`)
       }
       inCombat.current = false; enemyRef.current = null; setEnemy(null)
-      announceAssertive(`${e.name} derrotado.`)
       describeRoom(worldRef.current[roomIdRef.current])
       return true
     }
@@ -570,15 +566,14 @@ export default function VikingosPage() {
     enemyRef.current = updated; setEnemy(updated); syncHealth(playerHp)
 
     addHist('combat',
-      `Le haces ${dmg} de daño al ${e.name} (vida: ${enemyHp}/${e.maxHp}). ` +
-      `El ${e.name} te hace ${received} de daño${shieldNote}. Tu vida: ${playerHp}/${maxHpRef.current}.`
+      `Le haces ${dmg} de daño ${toThe(e.name)} (vida: ${enemyHp}/${e.maxHp}). ` +
+      `${The(e.name)} te hace ${received} de daño${shieldNote}. Tu vida: ${playerHp}/${maxHpRef.current}.`
     )
     audio.click()
-    announcePolite(`Tu vida: ${playerHp}. Vida del ${e.name}: ${enemyHp}.`)
 
     if (playerHp <= 0) {
       inCombat.current = false; enemyRef.current = null; setEnemy(null)
-      addHist('bad', `El ${e.name} te da el golpe final. Caes con honor pero sin vida.`)
+      addHist('bad', `${The(e.name)} te da el golpe final. Caes con honor pero sin vida.`)
       audio.gameOver()
       deleteSave(); setHasSaveData(false)
       announceAssertive('Has muerto. Fin del juego.')
@@ -600,9 +595,8 @@ export default function VikingosPage() {
       }
       inCombat.current = false; enemyRef.current = null; setEnemy(null)
       syncScore(Math.max(0, scoreRef.current - 5))
-      addHist('bad', `Huyes del combate con el ${e.name}. -5 puntos.`)
+      addHist('bad', `Huyes del combate con ${the(e.name)}. -5 puntos.`)
       audio.incorrect()
-      announcePolite('Huiste del combate.')
       const prev = prevIdRef.current
       if (prev !== null) { roomIdRef.current = prev; describeRoom(worldRef.current[prev]) }
       return
@@ -630,7 +624,7 @@ export default function VikingosPage() {
       const dmgRaw = base + Math.floor(Math.random() * 11)
       const dmg = e.isBoss && hasHacha ? dmgRaw * 2 : dmgRaw
       const hachaNote = e.isBoss && hasHacha ? ` (hacha ×2 vs Jarl: ${dmg})` : ''
-      addHist('combat', `Atacas al ${e.name} con ${dmg} de daño${hachaNote}.`)
+      addHist('combat', `Atacas ${toThe(e.name)} con ${dmg} de daño${hachaNote}.`)
       resolveAttack(dmg, e)
       return
     }
@@ -645,10 +639,12 @@ export default function VikingosPage() {
 
   function processCommand(raw: string) {
     if (phaseRef.current !== 'playing') return
-    const cmd = normalize(raw)
+    const cmd = expandDirection(normalize(raw))
     addHist('cmd', `> ${raw}`)
     cmdHistRef.current.unshift(raw)
     setHistIdx(-1)
+
+    if (isHelp(cmd)) { addHist('ok', INSTRUCTIONS); return }
 
     if (inCombat.current) { handleCombat(cmd); doAutoSave(); return }
 
@@ -662,7 +658,7 @@ export default function VikingosPage() {
         ? ` · Runas disponibles en ${magicCdRef.current} turno${magicCdRef.current > 1 ? 's' : ''}`
         : ''
       const msg = `Vida: ${healthRef.current}/${maxHpRef.current}. Puntos: ${scoreRef.current}. Objetos: ${items}.${cdNote}`
-      addHist('ok', msg); announcePolite(msg); return
+      addHist('ok', msg); return
     }
 
     if (/^(rabia|furia|berserk|trance|presagiar|explorar)$/.test(cmd)) {
@@ -677,7 +673,7 @@ export default function VikingosPage() {
         return `${d}: ${label}${locked}`
       })
       const msg = `Trance de rabia: ${lines.join('. ')}.`
-      addHist('ok', msg); announcePolite(msg); return
+      addHist('ok', msg); return
     }
 
     if (/^(tomar|recoger|coger|agarrar|t)$/.test(cmd)) {
@@ -689,7 +685,7 @@ export default function VikingosPage() {
       room.cleared = true; room.item = undefined
       syncInventory([...inventoryRef.current, item.id])
       addHist('ok', `Recoges: ${item.name}. ${item.desc}`)
-      audio.correct(); announcePolite(`Recogiste ${item.name}.`)
+      audio.correct()
       doAutoSave(); return
     }
 
@@ -704,7 +700,7 @@ export default function VikingosPage() {
         syncHealth(hp)
         syncInventory(inventoryRef.current.filter(i => i !== 'hidromiel'))
         addHist('ok', `Bebes el hidromiel sagrado. +50 de vida. Vida: ${hp}/${maxHpRef.current}.`)
-        audio.correct(); announcePolite(`Usas el hidromiel. Vida: ${hp}.`)
+        audio.correct()
         doAutoSave(); return
       }
       addHist('bad', 'El hacha y el escudo se usan automáticamente en combate.'); return
@@ -713,6 +709,9 @@ export default function VikingosPage() {
     const go = cmd.match(/^(?:ir|go|caminar|avanzar|entrar)\s+(?:al?\s+)?(.+)$/)
     if (go) {
       const dir = go[1].trim() as Direction
+      if (!isDirection(dir)) {
+        addHist('bad', `No conozco la dirección «${dir}». Puedes ir al norte, sur, este u oeste.`); audio.incorrect(); return
+      }
       const room = worldRef.current[roomIdRef.current]
       const dest = room.exits[dir]
       if (dest === undefined) {
@@ -721,9 +720,7 @@ export default function VikingosPage() {
       if (room.lockedExits[dir]) {
         if (inventoryRef.current.includes('runa')) {
           room.lockedExits[dir] = false
-          syncInventory(inventoryRef.current.filter(i => i !== 'runa'))
           addHist('ok', `La puerta al ${dir} estaba sellada con la maldición de Loki. La runa del clan rompe el bloqueo.`)
-          announcePolite(`Usas la runa del clan para abrir la puerta al ${dir}.`)
         } else {
           addHist('bad', `La puerta al ${dir} está sellada con la maldición de Loki. Necesitas la runa del clan.`)
           audio.incorrect(); return
@@ -733,7 +730,7 @@ export default function VikingosPage() {
       doAutoSave(); return
     }
 
-    addHist('bad', 'Comando no reconocido. Prueba: ir norte/sur/este/oeste, mirar, inventario, tomar, usar hidromiel.')
+    addHist('bad', 'Comando no reconocido. Prueba: ir norte/sur/este/oeste, mirar, inventario, tomar, usar hidromiel, ayuda.')
     audio.incorrect()
   }
 
@@ -886,11 +883,12 @@ export default function VikingosPage() {
     const classes: CharacterClass[] = ['guerrero', 'escaldo', 'berserker']
     return (
       <GameShell title="La Furia del Jarl" instructions={INSTRUCTIONS} score={0}>
-        <div className="space-y-6">
+        <div key="selecting" className="space-y-6">
           <h2 className="text-xl text-[#ffd700] text-center">Elige tu clase</h2>
           <div
             className="grid grid-cols-1 sm:grid-cols-3 gap-4"
             role="radiogroup"
+            onKeyDown={handleRadioKeys}
             aria-label="Selecciona clase de personaje"
           >
             {classes.map(cl => {
@@ -901,6 +899,7 @@ export default function VikingosPage() {
                   key={cl}
                   role="radio"
                   aria-checked={sel}
+                  tabIndex={sel ? 0 : -1}
                   onClick={() => setSelectedClass(cl)}
                   className={`p-4 rounded-lg border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd700] cursor-pointer ${
                     sel ? 'border-[#ffd700] bg-[#1a1a1a]' : 'border-[#333] bg-[#111] hover:border-[#555]'
@@ -984,7 +983,6 @@ export default function VikingosPage() {
           {enemy && (
             <span
               className="text-[#f97316] font-medium"
-              aria-live="polite"
             >
               <span className="sr-only">En combate contra {enemy.name}, vida {enemy.hp} de {enemy.maxHp}</span>
               <span aria-hidden="true">{enemy.name}: {enemy.hp}/{enemy.maxHp}</span>

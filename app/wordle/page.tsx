@@ -26,9 +26,30 @@ const WORDS = [
   'POLLO', 'GALLO', 'POEMA', 'TECHO', 'PATIO', 'RADIO', 'SUSTO', 'TORSO',
   'BOLSA', 'BURRO', 'CERDO', 'MAREO', 'CESTO', 'DIQUE', 'FORRO', 'GENIO',
   'HIELO', 'INDIO', 'JABON', 'GUISO', 'LAPSO', 'MUSLO', 'NIVEL', 'OVEJA',
+  'ARAÑA', 'BAÑOS', 'DUEÑO', 'NIÑEZ', 'NIÑOS', 'OTOÑO', 'PAÑAL', 'SEÑAL', 'SEÑOR', 'SUEÑO',
   'PAUSA', 'QUEJA', 'RASGO', 'SIGLO', 'TALLO', 'UMBRA', 'VUELO', 'YERMO',
 ]
-  .filter(w => w.length === 5 && /^[A-Z]+$/.test(w))
+  .filter(w => w.length === 5 && /^[A-ZÑ]+$/.test(w))
+
+// Palabras de 5 letras que se admiten como intento, sin tildes. Si no se han
+// podido cargar se admite cualquiera: mejor eso que no dejar jugar.
+// Origen: paquete npm an-array-of-spanish-words 2.0.0 (licencia MIT).
+let dictionary: Promise<Set<string> | null> | null = null
+function loadDictionary() {
+  dictionary ??= fetch('/wordle-palabras.txt')
+    .then(r => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+    .then(t => new Set([...t.trim().split('\n'), ...WORDS]))
+    .catch(() => { dictionary = null; return null })
+  return dictionary
+}
+
+// Letra de una pulsación: mayúscula y sin tilde (Á → A), pero la Ñ se conserva.
+function toLetter(key: string): string | null {
+  const up = key.toUpperCase()
+  if (up === 'Ñ') return up
+  const plain = up.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  return /^[A-Z]$/.test(plain) ? plain : null
+}
 
 const MAX_GUESSES = 6
 const WORD_LENGTH = 5
@@ -87,7 +108,7 @@ const STATE_KEY: Record<string, string> = {
 
 const KEY_ROWS = [
   ['Q','W','E','R','T','Y','U','I','O','P'],
-  ['A','S','D','F','G','H','J','K','L'],
+  ['A','S','D','F','G','H','J','K','L','Ñ'],
   ['ENTER','Z','X','C','V','B','N','M','⌫'],
 ]
 
@@ -103,6 +124,7 @@ const INSTRUCTIONS =
   'Después de cada intento: verde = letra en posición correcta, ' +
   'amarillo = letra en la palabra pero en otra posición, ' +
   'gris = letra que no está en la palabra. ' +
+  'Las palabras van sin tildes y tienen que existir: si no, no gastas intento. ' +
   'Usa el teclado físico o los botones en pantalla. ' +
   'Tecla 1 repite instrucciones. Tecla 2 relee el último resultado.'
 
@@ -116,12 +138,20 @@ export default function WordlePage() {
   const [saveError,   setSaveError]   = useState('')
   const [keyStates,   setKeyStates]   = useState<Record<string, LetterState>>({})
   const [shaking,     setShaking]     = useState(false)
+  const [words,       setWords]       = useState<Set<string> | null>(null)
 
   const submitGuess = useCallback(() => {
     if (current.length < WORD_LENGTH) {
       setShaking(true)
       setTimeout(() => setShaking(false), 420)
       announceAssertive(`La palabra debe tener ${WORD_LENGTH} letras.`)
+      return
+    }
+    if (words && !words.has(current)) {
+      setShaking(true)
+      setTimeout(() => setShaking(false), 420)
+      audio.wall()
+      announceAssertive(`${current} no está en el diccionario. No gastas intento: borra y prueba otra.`)
       return
     }
 
@@ -162,7 +192,7 @@ export default function WordlePage() {
       const rem = MAX_GUESSES - newGuesses.length
       announceAssertive(`${msg} ${rem} ${rem === 1 ? 'intento restante' : 'intentos restantes'}.`)
     }
-  }, [current, guesses, secret, keyStates])
+  }, [current, guesses, secret, keyStates, words])
 
   function pressKey(key: string) {
     if (phase !== 'playing') return
@@ -174,9 +204,8 @@ export default function WordlePage() {
       submitGuess()
       return
     }
-    if (/^[A-Z]$/.test(key)) {
-      setCurrent(c => c.length < WORD_LENGTH ? c + key : c)
-    }
+    const letter = toLetter(key)
+    if (letter) setCurrent(c => c.length < WORD_LENGTH ? c + letter : c)
   }
 
   useEffect(() => {
@@ -186,8 +215,9 @@ export default function WordlePage() {
       const k = e.key
       if (k === 'Backspace') { setCurrent(c => c.slice(0, -1)); return }
       if (k === 'Enter')     { submitGuess(); return }
-      const up = k.toUpperCase()
-      if (/^[A-Z]$/.test(up)) setCurrent(c => c.length < WORD_LENGTH ? c + up : c)
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const letter = toLetter(k)
+      if (letter) setCurrent(c => c.length < WORD_LENGTH ? c + letter : c)
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
@@ -206,6 +236,7 @@ export default function WordlePage() {
 
   function startGame() {
     const word = WORDS[Math.floor(Math.random() * WORDS.length)]
+    loadDictionary().then(setWords)
     setSecret(word)
     setGuesses([])
     setCurrent('')

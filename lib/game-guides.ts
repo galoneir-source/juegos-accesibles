@@ -37,7 +37,7 @@ function aventura(a: Aventura): GameGuide {
 export const GAME_GUIDES: Record<string, GameGuide> = {
   // ── Arcade y clásicos ──────────────────────────────────────────────────────
   'tetris': {
-    como: 'Cada acción tiene su sonido: mover la pieza, rotarla, dejarla caer, encajarla y completar una línea suenan distinto, así que sabes qué ha pasado sin mirar. La clave es la tecla E: hace un barrido sonoro del tablero de izquierda a derecha, columna a columna, con un tono agudo para las columnas libres y uno grave para las llenas, y después te dice cuántas celdas libres hay bajo la pieza y cuántas filas va a caer. Con R el lector de pantalla te lee el estado de la partida.',
+    como: 'Cada acción tiene su sonido: mover la pieza, rotarla, dejarla caer, encajarla y completar una línea suenan distinto, así que sabes qué ha pasado sin mirar. La clave es la tecla E: hace un barrido sonoro del tablero de izquierda a derecha, columna a columna, con un tono agudo para las columnas libres y uno grave para las llenas, y después te dice cuántas celdas libres hay bajo la pieza y cuántas filas va a caer. Al mover o rotar, el lector de pantalla te dice qué columnas ocupa la pieza y hacia dónde mira, y con cada pieza nueva, cuál viene después. Con R te lee el estado de la partida.',
     controles: 'Flechas izquierda y derecha para mover la pieza, flecha arriba o X para rotarla, flecha abajo para bajarla más rápido y Espacio para dejarla caer de golpe. E para el barrido de columnas, R para leer el estado, P para pausar y H para repetir las instrucciones.',
     progreso: 'Cada línea completa suma puntos, y más si eliminas varias a la vez. Cada 10 líneas subes de nivel y las piezas caen más deprisa.',
   },
@@ -103,7 +103,7 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
   'wordle': {
     como: 'Wordle en español. Los colores de la versión original no sirven si no ves la pantalla, así que aquí el lector de pantalla te lee el resultado de cada intento letra a letra: si está en su sitio, si está en la palabra pero en otro sitio o si no está. Con la tecla 2 vuelves a escuchar el último resultado cuando quieras.',
     controles: 'Escribe la palabra con el teclado (o con los botones en pantalla) y pulsa Enter. 2 relee el último resultado y 1 repite las instrucciones.',
-    progreso: 'Tienes 6 intentos para adivinar una palabra de 5 letras.',
+    progreso: 'Tienes 6 intentos para adivinar una palabra de 5 letras. Si escribes una que no está en el diccionario, no gastas intento.',
   },
   'mates-rapidas': {
     como: 'El lector de pantalla te lee cada operación y tú escribes el resultado. Un sonido indica si has acertado o fallado, y el tictac del reloj te avisa de que se acaba el tiempo. Con R vuelves a escuchar la operación y el estado.',

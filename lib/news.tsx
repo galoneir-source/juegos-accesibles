@@ -11,6 +11,16 @@ type Entry = { date: string; label: string; newGame?: (typeof GAMES)[number]['id
 
 export const NEWS: Entry[] = [
   {
+    date: '2026-12-27',
+    label: '27 de diciembre de 2026',
+    items: [
+      'Aventuras de texto: el objeto que abre los pasos cerrados ya no se gasta, puedes escribir «norte» o «n» en vez de «ir norte» y «ayuda» para oír las órdenes, y cada mensaje se lee una sola vez. Los 5 puntos por zona se dan solo la primera vez que entras.',
+      <><Link key="t" href="/tetris" className={LINK}>Tetris</Link> dice la pieza siguiente, hacia dónde mira la actual y qué columnas ocupa. Al salir con Escape se pone en pausa.</>,
+      <><Link key="w" href="/wordle" className={LINK}>Wordle</Link> tiene la Ñ y no gasta intento si la palabra no está en el diccionario.</>,
+      'Al terminar una partida, el foco va al título del resultado.',
+    ],
+  },
+  {
     date: '2026-12-26',
     label: '26 de diciembre de 2026',
     items: [

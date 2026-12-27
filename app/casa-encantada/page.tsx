@@ -6,6 +6,8 @@ import Button from '@/components/ui/Button'
 import { announceAssertive, announcePolite } from '@/lib/announce'
 import { audio } from '@/lib/audio'
 import { saveScore } from '@/app/actions/scores'
+import { The, One, expandDirection, isDirection, isHelp, ofThe, toThe } from '@/lib/adventure'
+import { handleRadioKeys } from '@/lib/radio-group'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -26,6 +28,7 @@ interface ClassDef {
 interface ItemDef { id: string; name: string; desc: string }
 
 interface Room {
+  visited?: boolean  // ya dio sus 5 puntos por entrar
   description: string
   exits: Partial<Record<Direction, number>>
   lockedExits: Partial<Record<Direction, boolean>>
@@ -413,6 +416,7 @@ export default function CasaEncantadaPage() {
   function checkDeath(hp: number, san: number, source: string): boolean {
     if (hp <= 0) {
       addHist('bad', `${source} La oscuridad te engulle. Has muerto.`)
+      announceAssertive(`${source} Has muerto. Fin del juego.`)
       audio.gameOver()
       deleteSave(); setHasSaveData(false)
       goPhase('lost')
@@ -420,6 +424,7 @@ export default function CasaEncantadaPage() {
     }
     if (san <= 0) {
       addHist('bad', `${source} Tu mente se quiebra definitivamente. Has enloquecido.`)
+      announceAssertive(`${source} Has enloquecido. Fin del juego.`)
       audio.gameOver()
       deleteSave(); setHasSaveData(false)
       goPhase('lost')
@@ -434,7 +439,6 @@ export default function CasaEncantadaPage() {
     )
     const msg = `${room.description} Salidas: ${dirs.join(', ')}.`
     addHist('scene', msg)
-    announcePolite(msg)
   }
 
   function doAutoSave() {
@@ -459,7 +463,8 @@ export default function CasaEncantadaPage() {
     prevIdRef.current = roomIdRef.current
     roomIdRef.current = id
     const room = worldRef.current[id]
-    syncScore(scoreRef.current + 5)
+    if (!room.visited && !room.cleared) syncScore(scoreRef.current + 5)
+    room.visited = true
     describeRoom(room)
     if (room.cleared) return
     if (room.event !== 'item') room.cleared = true
@@ -473,7 +478,6 @@ export default function CasaEncantadaPage() {
           `Vida: ${BOSS_DEF.hp}/${BOSS_DEF.hp}. Escribe "atacar"${classRef.current === 'medium' ? ' o "ritual"' : ''}. No puedes huir.`
         )
         audio.incorrect()
-        announceAssertive('¡El Espectro del Amo! No puedes huir.')
         break
       }
 
@@ -481,7 +485,6 @@ export default function CasaEncantadaPage() {
         const n = room.narrative!
         syncScore(scoreRef.current + n.reward)
         addHist('narrative', `${n.text} (+${n.reward} puntos)`)
-        announcePolite(n.text)
         break
       }
 
@@ -495,7 +498,6 @@ export default function CasaEncantadaPage() {
         if (sanityDmg > 0) parts.push(`-${sanityDmg} de cordura`)
         addHist('terror', `Terror — ${desc} ${parts.join(', ')}. Vida: ${hp}/${maxHpRef.current}. Cordura: ${san}/${maxSanityRef.current}.`)
         audio.incorrect()
-        announceAssertive(`Terror. ${parts.join(', ')}.`)
         checkDeath(hp, san, desc)
         break
       }
@@ -507,7 +509,6 @@ export default function CasaEncantadaPage() {
         syncScore(scoreRef.current + reward)
         addHist('terror', `Visión — ${desc} -${sanityDmg} de cordura. Cordura: ${san}/${maxSanityRef.current}. +${reward} puntos.`)
         audio.incorrect()
-        announceAssertive(`Visión perturbadora. -${sanityDmg} de cordura.`)
         if (san <= 0) checkDeath(healthRef.current, san, desc)
         break
       }
@@ -519,7 +520,6 @@ export default function CasaEncantadaPage() {
         syncScore(scoreRef.current + total)
         addHist('ok', `Tesoro — ${desc} +${total} puntos${bonus ? ` (bonus ladrón +${bonus})` : ''}.`)
         audio.correct()
-        announcePolite(`Tesoro encontrado. +${total} puntos.`)
         break
       }
 
@@ -533,7 +533,6 @@ export default function CasaEncantadaPage() {
         if (sanGain > 0) parts.push(`+${sanGain} de cordura`)
         addHist('ok', `Alivio — ${desc} ${parts.join(', ')}. Vida: ${newHp}/${maxHpRef.current}. Cordura: ${newSan}/${maxSanityRef.current}.`)
         audio.correct()
-        announcePolite(`${parts.join(', ')}.`)
         break
       }
 
@@ -542,17 +541,15 @@ export default function CasaEncantadaPage() {
         const ae: ActiveEnemy = { ...e, maxHp: e.hp, isBoss: false }
         enemyRef.current = ae; inCombat.current = true; setEnemy(ae)
         addHist('combat',
-          `Un ${e.name} surge de las sombras. Vida enemiga: ${e.hp}/${e.hp}. ` +
+          `${One(e.name)} surge de las sombras. Vida enemiga: ${e.hp}/${e.hp}. ` +
           `Escribe "atacar"${classRef.current === 'medium' ? ', "ritual"' : ''} o "huir".`
         )
         audio.incorrect()
-        announceAssertive(`Combate. Un ${e.name} te ataca.`)
         break
       }
 
       case 'item': {
         addHist('item', `Ves en el suelo: ${room.item!.name}. ${room.item!.desc} Escribe "tomar" para recogerlo.`)
-        announcePolite(`Objeto: ${room.item!.name}. Escribe tomar.`)
         break
       }
     }
@@ -571,7 +568,7 @@ export default function CasaEncantadaPage() {
         syncScore(scoreRef.current + bonus)
         inCombat.current = false; enemyRef.current = null; setEnemy(null)
         addHist('ok',
-          `¡Destruyes al ${e.name}! La mansión tiembla y la oscuridad se disipa. ` +
+          `¡Destruyes ${toThe(e.name)}! La mansión tiembla y la oscuridad se disipa. ` +
           `+${e.reward} puntos. Bonus de supervivencia: +${bonus} puntos.`
         )
         audio.start()
@@ -580,7 +577,7 @@ export default function CasaEncantadaPage() {
         goPhase('won')
         return true
       }
-      addHist('ok', `Desvaneces al ${e.name}. +${e.reward} puntos.`)
+      addHist('ok', `Desvaneces ${toThe(e.name)}. +${e.reward} puntos.`)
       audio.correct()
       if (Math.random() < 0.25) {
         const sanRestore = 15
@@ -588,7 +585,6 @@ export default function CasaEncantadaPage() {
         addHist('ok', `El miedo disminuye al vencer. +${sanRestore} de cordura. Cordura: ${sanityRef.current}/${maxSanityRef.current}.`)
       }
       inCombat.current = false; enemyRef.current = null; setEnemy(null)
-      announceAssertive(`${e.name} desvanecido.`)
       describeRoom(worldRef.current[roomIdRef.current])
       return true
     }
@@ -607,14 +603,13 @@ export default function CasaEncantadaPage() {
     syncHealth(playerHp); syncSanity(playerSan)
 
     addHist('combat',
-      `Le haces ${dmg} de daño al ${e.name} (vida: ${enemyHp}/${e.maxHp}). ` +
-      `El ${e.name} te hace ${reducedAtk} de daño y ${reducedSan} de cordura${crucifNote}. ` +
+      `Le haces ${dmg} de daño ${toThe(e.name)} (vida: ${enemyHp}/${e.maxHp}). ` +
+      `${The(e.name)} te hace ${reducedAtk} de daño y ${reducedSan} de cordura${crucifNote}. ` +
       `Tu vida: ${playerHp}/${maxHpRef.current}. Cordura: ${playerSan}/${maxSanityRef.current}.`
     )
     audio.click()
-    announcePolite(`Tu vida: ${playerHp}. Cordura: ${playerSan}. Vida del ${e.name}: ${enemyHp}.`)
 
-    if (checkDeath(playerHp, playerSan, `El ${e.name} te derriba.`)) return false
+    if (checkDeath(playerHp, playerSan, `${The(e.name)} te derriba.`)) return false
     return false
   }
 
@@ -631,9 +626,8 @@ export default function CasaEncantadaPage() {
       }
       inCombat.current = false; enemyRef.current = null; setEnemy(null)
       syncScore(Math.max(0, scoreRef.current - 5))
-      addHist('bad', `Huyes del ${e.name}. -5 puntos.`)
+      addHist('bad', `Huyes ${ofThe(e.name)}. -5 puntos.`)
       audio.incorrect()
-      announcePolite('Huiste del combate.')
       const prev = prevIdRef.current
       if (prev !== null) { roomIdRef.current = prev; describeRoom(worldRef.current[prev]) }
       return
@@ -671,7 +665,7 @@ export default function CasaEncantadaPage() {
         notes.push(`Reliquia ×3`)
       }
       const noteStr = notes.length ? ` (${notes.join(', ')}: ${dmg})` : ''
-      addHist('combat', `Atacas al ${e.name} con ${dmg} de daño${noteStr}.`)
+      addHist('combat', `Atacas ${toThe(e.name)} con ${dmg} de daño${noteStr}.`)
       resolveAttack(dmg, e)
       return
     }
@@ -686,10 +680,12 @@ export default function CasaEncantadaPage() {
 
   function processCommand(raw: string) {
     if (phaseRef.current !== 'playing') return
-    const cmd = normalize(raw)
+    const cmd = expandDirection(normalize(raw))
     addHist('cmd', `> ${raw}`)
     cmdHistRef.current.unshift(raw)
     setHistIdx(-1)
+
+    if (isHelp(cmd)) { addHist('ok', INSTRUCTIONS); return }
 
     if (inCombat.current) { handleCombat(cmd); doAutoSave(); return }
 
@@ -703,7 +699,7 @@ export default function CasaEncantadaPage() {
         ? ` · Ritual disponible en ${ritualCdRef.current} turno${ritualCdRef.current > 1 ? 's' : ''}`
         : ''
       const msg = `Vida: ${healthRef.current}/${maxHpRef.current}. Cordura: ${sanityRef.current}/${maxSanityRef.current}. Puntos: ${scoreRef.current}. Objetos: ${items}.${cdNote}`
-      addHist('ok', msg); announcePolite(msg); return
+      addHist('ok', msg); return
     }
 
     if (/^(acechar|sigilo|scout|espiar)$/.test(cmd)) {
@@ -718,7 +714,7 @@ export default function CasaEncantadaPage() {
         return `${d}: ${label}${locked}`
       })
       const msg = `Sigilo: ${lines.join('. ')}.`
-      addHist('ok', msg); announcePolite(msg); return
+      addHist('ok', msg); return
     }
 
     if (/^(tomar|recoger|coger|agarrar|t)$/.test(cmd)) {
@@ -730,7 +726,7 @@ export default function CasaEncantadaPage() {
       room.cleared = true; room.item = undefined
       syncInventory([...inventoryRef.current, item.id])
       addHist('ok', `Recoges: ${item.name}. ${item.desc}`)
-      audio.correct(); announcePolite(`Recogiste ${item.name}.`)
+      audio.correct()
       doAutoSave(); return
     }
 
@@ -744,7 +740,7 @@ export default function CasaEncantadaPage() {
         syncHealth(hp)
         syncInventory(inventoryRef.current.filter(i => i !== 'botiquin'))
         addHist('ok', `Usas el botiquín. +60 de vida. Vida: ${hp}/${maxHpRef.current}.`)
-        audio.correct(); announcePolite(`Usas el botiquín. Vida: ${hp}.`)
+        audio.correct()
         doAutoSave(); return
       }
       addHist('bad', 'La escopeta, el crucifijo y la reliquia se usan automáticamente en combate.'); return
@@ -753,6 +749,9 @@ export default function CasaEncantadaPage() {
     const go = cmd.match(/^(?:ir|go|caminar)\s+(?:al?\s+)?(.+)$/)
     if (go) {
       const dir = go[1].trim() as Direction
+      if (!isDirection(dir)) {
+        addHist('bad', `No conozco la dirección «${dir}». Puedes ir al norte, sur, este u oeste.`); audio.incorrect(); return
+      }
       const room = worldRef.current[roomIdRef.current]
       const dest = room.exits[dir]
       if (dest === undefined) {
@@ -761,9 +760,7 @@ export default function CasaEncantadaPage() {
       if (room.lockedExits[dir]) {
         if (inventoryRef.current.includes('llave-maestra')) {
           room.lockedExits[dir] = false
-          syncInventory(inventoryRef.current.filter(i => i !== 'llave-maestra'))
           addHist('ok', `La puerta al ${dir} estaba cerrada. Usas la llave maestra para abrirla.`)
-          announcePolite(`Usas la llave para abrir la puerta al ${dir}.`)
         } else {
           addHist('bad', `La puerta al ${dir} está cerrada con llave. Necesitas la llave maestra.`)
           audio.incorrect(); return
@@ -773,7 +770,7 @@ export default function CasaEncantadaPage() {
       doAutoSave(); return
     }
 
-    addHist('bad', 'Comando no reconocido. Prueba: ir norte/sur/este/oeste, mirar, inventario, tomar, usar botiquín.')
+    addHist('bad', 'Comando no reconocido. Prueba: ir norte/sur/este/oeste, mirar, inventario, tomar, usar botiquín, ayuda.')
     audio.incorrect()
   }
 
@@ -938,11 +935,12 @@ export default function CasaEncantadaPage() {
     const classes: CharacterClass[] = ['cazador', 'medium', 'ladron']
     return (
       <GameShell title="Casa Encantada" instructions={INSTRUCTIONS} score={0}>
-        <div className="space-y-6">
+        <div key="selecting" className="space-y-6">
           <h2 className="text-xl text-[#d946ef] text-center">Elige tu personaje</h2>
           <div
             className="grid grid-cols-1 sm:grid-cols-3 gap-4"
             role="radiogroup"
+            onKeyDown={handleRadioKeys}
             aria-label="Selecciona clase de personaje"
           >
             {classes.map(cl => {
@@ -953,6 +951,7 @@ export default function CasaEncantadaPage() {
                   key={cl}
                   role="radio"
                   aria-checked={sel}
+                  tabIndex={sel ? 0 : -1}
                   onClick={() => setSelectedClass(cl)}
                   className={`p-4 rounded-lg border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d946ef] cursor-pointer ${
                     sel ? 'border-[#d946ef] bg-[#1a0a1a]' : 'border-[#333] bg-[#111] hover:border-[#555]'
@@ -1043,7 +1042,6 @@ export default function CasaEncantadaPage() {
           {enemy && (
             <span
               className="text-[#f97316] font-medium"
-              aria-live="polite"
             >
               <span className="sr-only">En combate contra {enemy.name}, vida {enemy.hp} de {enemy.maxHp}</span>
               <span aria-hidden="true">{enemy.name}: {enemy.hp}/{enemy.maxHp}</span>

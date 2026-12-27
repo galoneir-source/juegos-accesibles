@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import Button from '@/components/ui/Button'
 import { announcePolite } from '@/lib/announce'
@@ -62,6 +62,50 @@ export default function GameShell({
     return () => window.removeEventListener('keydown', handleKey)
   }, [instructions, onHelp, onReread, disableKeyShortcuts, helpKey, rereadKey])
 
+  // Al cambiar de pantalla (fin de la partida, «Volver al inicio»…) desaparece
+  // el elemento que tenía el foco y este caería en <body>: se lleva al título de
+  // la pantalla nueva. Solo si el elemento se ha quitado de la página; si la
+  // persona ha sacado el foco por su cuenta, no se toca.
+  const mainRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const main = mainRef.current
+    if (!main) return
+    // El foco puede estar ya dentro si se puso antes de que React arrancara.
+    const initial = document.activeElement
+    let last: HTMLElement | null = initial instanceof HTMLElement && main.contains(initial) ? initial : null
+    let timer: ReturnType<typeof setTimeout> | undefined
+    function onFocusIn(e: FocusEvent) { last = e.target as HTMLElement }
+    function onFocusOut(e: FocusEvent) {
+      const el = e.target as HTMLElement
+      // Al terminar la tarea ya se sabe si salió porque lo quitaron.
+      queueMicrotask(() => {
+        if (last === el && el.isConnected && document.activeElement !== el) last = null
+      })
+    }
+    const observer = new MutationObserver(() => {
+      if (!last || last.isConnected) return
+      last = null
+      clearTimeout(timer)
+      // Margen para los juegos que colocan el foco ellos mismos (hasta 100 ms).
+      timer = setTimeout(() => {
+        const active = document.activeElement
+        if (active && active !== document.body) return
+        const target = main!.querySelector<HTMLElement>('h2') ?? main!
+        if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1')
+        target.focus()
+      }, 150)
+    })
+    main.addEventListener('focusin', onFocusIn)
+    main.addEventListener('focusout', onFocusOut)
+    observer.observe(main, { childList: true, subtree: true })
+    return () => {
+      clearTimeout(timer)
+      observer.disconnect()
+      main.removeEventListener('focusin', onFocusIn)
+      main.removeEventListener('focusout', onFocusOut)
+    }
+  }, [])
+
   const shortcuts = [
     helpKey && { key: helpKey, label: t.help },
     rereadKey && { key: rereadKey, label: t.reread },
@@ -100,7 +144,7 @@ export default function GameShell({
         )}
       </header>
 
-      <main id="main-content" className="flex-1 px-6 py-8 max-w-2xl mx-auto w-full">
+      <main ref={mainRef} id="main-content" className="flex-1 px-6 py-8 max-w-2xl mx-auto w-full">
         {children}
         <TouchControls />
       </main>
