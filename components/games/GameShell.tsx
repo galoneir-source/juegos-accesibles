@@ -116,7 +116,7 @@ export default function GameShell({
       {/* La barra de atajos va dentro del <header> para que no quede fuera de
           toda región (axe: «region»). */}
       <header>
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#333]">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-6 py-4 border-b border-[#333]">
           <h1 className="text-xl font-bold text-[#ffd700]">{t.heading(title)}</h1>
           <div className="flex items-center gap-4">
             {/* Sin aria-live: cada juego dice la puntuación en sus propios
